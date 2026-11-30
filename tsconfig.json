@@ -11,7 +11,6 @@
     "client/src/components/ui/booking-wizard.tsx",
     "client/src/components/ui/integrated-booking-wizard.tsx",
     "client/src/archive/**/*",
-    "client/src/lib/googleCalendarService.ts",
     "client/src/lib/optimized-utils.ts",
     "client/src/lib/performance-monitor.ts",
     "client/src/lib/use-pricing.ts",
@@ -26,7 +25,6 @@
     "client/src/pages/reset-password.tsx",
     "client/src/pages/send-test-emails.tsx",
     "server/middleware/optimization.ts",
-    "server/services/googleCalendarService.ts",
     "server/services/pushNotificationService.ts"
   ],
   "compilerOptions": {
