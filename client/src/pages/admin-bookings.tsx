@@ -8,12 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Clock, Search, ShieldAlert, Trash2, Edit, TrendingUp, Users, Inbox, X, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { notificationRetryAllowed, type NotificationDelivery } from "@shared/booking-notifications";
 import {
   bookingEstimate,
   bookingMatchesFilter,
   bookingSortTime,
   getBookingBucket,
   googleCalendarDraftUrl,
+  observeBookingIds,
   summarizeBookingDashboard,
   type BookingFilter,
 } from "@/lib/booking-dashboard";
@@ -152,6 +154,17 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
     }
   }
 
+  async function checkNotificationConfiguration() {
+    setCheckingEmail(true);
+    try {
+      const response = await adminRequest("POST", "/api/admin/booking-notifications/test", {});
+      const data = await response.json();
+      setEmailDiagnostic(`Configuration only: SMTP ${data.smtpConfigured ? "configured, login unverified" : "not configured"}; outbound ${data.outboundSuppressed ? "suppressed" : "enabled"}. No booking created, connection opened, or message sent.`);
+    } catch {
+      setEmailDiagnostic("Configuration check unavailable. No test booking or message was requested.");
+    } finally { setCheckingEmail(false); }
+  }
+
   const { data: bookings = [], isLoading: bookingsLoading, isError: bookingsError, dataUpdatedAt: bookingsUpdatedAt, isFetching: bookingsFetching, refetch: refreshBookings } = useQuery({
     queryKey: ["/api/admin/bookings"],
     refetchInterval: 30_000,
@@ -167,13 +180,8 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
   const seenBookingIds = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!bookingsUpdatedAt || bookingsError || !Array.isArray(bookings)) return;
-    const ids = new Set<string>(bookings.filter((b: any) => b?.id != null).map((b: any) => String(b.id)));
-    if (seenBookingIds.current === null) {
-      seenBookingIds.current = ids;
-      return;
-    }
-    const added = [...ids].filter(id => !seenBookingIds.current!.has(id));
-    ids.forEach(id => seenBookingIds.current!.add(id));
+    const { seen, added } = observeBookingIds(seenBookingIds.current, bookings);
+    seenBookingIds.current = seen;
     if (added.length) {
       toast({ title: added.length === 1 ? "New website booking" : "New website bookings",
         description: added.map(id => "#" + id).join(", ") + " — review the request and contact the customer." });
@@ -186,6 +194,25 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
       const res = await adminRequest("GET", "/api/admin/customers");
       return res.json();
     },
+  });
+
+  const notificationQuery = useQuery<{ deliveries: NotificationDelivery[] }>({
+    queryKey: ["/api/admin/booking-notifications"],
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+    queryFn: async () => (await adminRequest("GET", "/api/admin/booking-notifications")).json(),
+  });
+  const retryNotification = useMutation({
+    retry: false,
+    mutationFn: async (delivery: NotificationDelivery) => {
+      return (await adminRequest("POST", `/api/admin/bookings/${delivery.bookingId}/notifications/retry`, {
+        channel: delivery.channel, expectedAttempt: delivery.attempts, confirmSend: true,
+      })).json();
+    },
+    onSuccess: () => toast({ title: "Attempt recorded", description: "Review the channel status. SMTP acceptance does not prove inbox delivery." }),
+    onError: (error) => toast({ title: "Retry needs review", description: error instanceof Error ? error.message : "Refresh and review manually.", variant: "destructive" }),
+    onSettled: () => { queryClient.invalidateQueries({ queryKey: ["/api/admin/booking-notifications"] }); },
   });
 
   const rescheduleMutation = useMutation({
@@ -275,6 +302,9 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
              <p className="text-slate-500">Manage schedule, revenue, and customer alerts.</p>
            </div>
            <div className="flex flex-col gap-2">
+             <Button variant="outline" disabled={checkingEmail} onClick={checkNotificationConfiguration}>
+               Check configuration (fully offline)
+             </Button>
              <Button variant="outline" disabled={checkingEmail} onClick={checkEmailLogin}>
                {checkingEmail ? "Checking Gmail connection..." : "Test Gmail connection (no email sent)"}
              </Button>
@@ -306,6 +336,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
          </div>
 
          <div className="space-y-3">
+           {notificationQuery.isError ? <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Notification tracking unavailable. Saved bookings remain valid; verify the notification schema and SMTP history before resending.</p> : null}
            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-4 py-3 text-sm">
              <div role="status" className={bookingsError ? "text-red-700" : "text-slate-600"}>
                {bookingsError ? "Booking feed unavailable — shown records may be stale. Refresh before scheduling."
@@ -383,7 +414,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                  <Card key={booking.id} className="overflow-hidden hover:shadow-md transition-all border-slate-200">
                    <div className="p-6 flex flex-col md:flex-row gap-6 items-start md:items-center justify-between">
                      <div className="space-y-2">
-                       <div className="flex items-center gap-3">
+                       <div className="flex flex-wrap items-center gap-3">
                          <span className="font-bold text-lg text-slate-900">{booking.name}</span>
                          <span className="text-xs text-slate-600">#{booking.id}</span>
                          <Badge
@@ -407,6 +438,32 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                        {bucket === "needs_review" ? (
                          <p className="text-xs text-amber-900">Check the date, time, or status before treating this booking as scheduled.</p>
                        ) : null}
+                       <div className="space-y-2 text-xs" aria-live="polite">
+                         <p className="text-slate-600">Booking receipt emails (SMTP acceptance is not inbox delivery)</p>
+                         {notificationQuery.isError ? (
+                           <p role="alert" className="text-amber-900">Notification tracking unavailable. Review setup before resending.</p>
+                         ) : ["customer_email", "owner_email"].map(channel => {
+                           const delivery = notificationQuery.data?.deliveries.find(row => row.bookingId === Number(booking.id) && row.channel === channel);
+                           const labels: Record<string, string> = {
+                             pending: "Pending attempt — review manually", sending: "In flight or interrupted — review manually",
+                             accepted: "Accepted by SMTP", failed: "Failed", unknown: "Uncertain — review manually",
+                             suppressed: "Suppressed", not_configured: "SMTP not configured",
+                           };
+                           return <div key={channel} className="flex flex-wrap items-center gap-2">
+                             <span className={delivery?.status === "accepted" ? "text-slate-600" : "text-amber-900"}>
+                               {channel === "customer_email" ? "Customer" : "Owner"}: {delivery ? labels[delivery.status] || "Review manually" : notificationQuery.isLoading ? "Loading" : "Untracked — no delivery evidence"}
+                               {delivery ? ` · attempt ${delivery.attempts}${delivery.code ? ` · ${formatStatus(delivery.code)}` : ""}` : ""}
+                             </span>
+                             {delivery && bucket === "upcoming" && notificationRetryAllowed(delivery.status) ? (
+                               <Button variant="outline" size="sm" disabled={retryNotification.isPending || notificationQuery.isFetching}
+                                 aria-label={`Retry ${channel === "customer_email" ? "customer" : "owner"} receipt for booking ${booking.id}`}
+                                 onClick={() => {
+                                   if (window.confirm(`Send one ${channel === "customer_email" ? "customer" : "owner"} booking receipt email for #${booking.id}? Review the recipient and appointment first. This can send a real email when outbound is enabled.`)) retryNotification.mutate(delivery);
+                                 }}>Retry receipt</Button>
+                             ) : null}
+                           </div>;
+                         })}
+                       </div>
                      </div>
 
                      <div className="flex flex-wrap gap-2 w-full md:w-auto">

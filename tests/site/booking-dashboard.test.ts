@@ -5,10 +5,21 @@ import {
   bookingMatchesFilter,
   bookingSortTime,
   getBookingBucket,
+  observeBookingIds,
   summarizeBookingDashboard,
 } from "../../client/src/lib/booking-dashboard.ts";
 
 const atNoonInAtlanta = new Date("2026-11-09T17:00:00.000Z");
+
+test("PR39 feed alerts only for new IDs after first load, including after stale responses", () => {
+  const first = observeBookingIds(null, [{ id: 1 }, { id: "2" }]);
+  assert.deepEqual(first.added, []);
+  const fresh = observeBookingIds(first.seen, [{ id: "2" }, { id: 3 }, { id: 3 }, null, {}]);
+  assert.deepEqual(fresh.added, ["3"]);
+  const stale = observeBookingIds(fresh.seen, [{ id: 1 }]);
+  assert.deepEqual(stale.added, []);
+  assert.deepEqual(observeBookingIds(stale.seen, [{ id: 3 }, { id: 4 }]).added, ["4"]);
+});
 
 test("scheduled appointments remain actionable and old active jobs require follow-up", () => {
   assert.equal(getBookingBucket({ status: "active", preferredDate: "2026-11-09", appointmentTime: "6:30 PM" }, atNoonInAtlanta), "upcoming");
