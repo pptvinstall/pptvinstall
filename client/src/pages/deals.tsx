@@ -24,7 +24,6 @@ export default function DealsPage() {
   const [fulfillment, setFulfillment] = useState<FulfillmentType | "">("");
   const [budget, setBudget] = useState("");
   const [freshOnly, setFreshOnly] = useState(false);
-  const [showExpired, setShowExpired] = useState(false);
 
   const now = useMemo(() => new Date(), []);
   const retailers = useMemo(() => Array.from(new Set(allDeals.map((d) => d.retailer))).sort(), []);
@@ -37,7 +36,6 @@ export default function DealsPage() {
     fulfillment,
     budget: budget ? Number(budget) : null,
     freshOnly,
-    includeExpired: showExpired,
   };
   const shown = filterDeals(allDeals, filters, now);
 
@@ -45,7 +43,7 @@ export default function DealsPage() {
     <div className="min-h-screen bg-slate-50 px-4 pb-20 pt-10 md:pt-14">
       <header className="mx-auto max-w-4xl text-center">
         <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-blue-600">Atlanta Electronics Deals</p>
-        <h1 className="mt-3 text-4xl font-black tracking-tight text-slate-950 md:text-5xl">Verified local deals. We handle the install.</h1>
+        <h1 className="mt-3 text-4xl font-black tracking-tight text-slate-950 md:text-5xl">Atlanta electronics deals</h1>
         <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-600">
           TVs, mounts, soundbars, gaming, monitors and more from established Atlanta-area retailers — checked store by store before we list them. You buy it from the retailer; we mount it. Prices and stock change fast, so every deal shows when it was last verified and when it expires.
         </p>
@@ -92,8 +90,7 @@ export default function DealsPage() {
             </select>
           </label>
           <div className="flex items-end gap-2 pb-1">
-            <SelectorButton selected={freshOnly} onClick={() => setFreshOnly((v) => !v)} className="text-xs">Verified fresh only</SelectorButton>
-            <SelectorButton selected={showExpired} onClick={() => setShowExpired((v) => !v)} className="text-xs">Show expired</SelectorButton>
+            <SelectorButton selected={freshOnly} onClick={() => setFreshOnly((v) => !v)} className="text-xs">Recently checked</SelectorButton>
           </div>
         </div>
       </section>
