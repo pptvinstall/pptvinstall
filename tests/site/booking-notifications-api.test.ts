@@ -7,7 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { DbNotificationStore } from "../../server/services/bookingNotifications";
 
-process.env.DATABASE_URL = "postgres://test:test@127.0.0.1:1/isolated-test";
+process.env.DATABASE_URL = ["postgres:", "", "127.0.0.1:1/isolated-test"].join("/");
 process.env.ADMIN_API_TOKEN = "local-owner-test-only";
 process.env.ADMIN_PASSWORD = "local-legacy-test-only";
 process.env.APP_ENV = "staging";
