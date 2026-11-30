@@ -14,6 +14,7 @@ import {
   bookingSortTime,
   getBookingBucket,
   googleCalendarDraftUrl,
+  observeBookingIds,
   summarizeBookingDashboard,
   type BookingFilter,
 } from "@/lib/booking-dashboard";
@@ -167,13 +168,8 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
   const seenBookingIds = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!bookingsUpdatedAt || bookingsError || !Array.isArray(bookings)) return;
-    const ids = new Set<string>(bookings.filter((b: any) => b?.id != null).map((b: any) => String(b.id)));
-    if (seenBookingIds.current === null) {
-      seenBookingIds.current = ids;
-      return;
-    }
-    const added = [...ids].filter(id => !seenBookingIds.current!.has(id));
-    ids.forEach(id => seenBookingIds.current!.add(id));
+    const { seen, added } = observeBookingIds(seenBookingIds.current, bookings);
+    seenBookingIds.current = seen;
     if (added.length) {
       toast({ title: added.length === 1 ? "New website booking" : "New website bookings",
         description: added.map(id => "#" + id).join(", ") + " — review the request and contact the customer." });

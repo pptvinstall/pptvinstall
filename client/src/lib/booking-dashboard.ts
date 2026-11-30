@@ -25,6 +25,18 @@ export interface DashboardBooking {
 
 const APPOINTMENT_WINDOW_MS = 2 * 60 * 60 * 1000;
 
+/** Keep observed IDs across stale feed responses; first load never alerts. */
+export function observeBookingIds(previous: Set<string> | null, bookings: unknown[]): { seen: Set<string>; added: string[] } {
+  const current = new Set<string>();
+  for (const booking of bookings) {
+    if (booking && typeof booking === "object" && "id" in booking && booking.id != null) current.add(String(booking.id));
+  }
+  const added = previous === null ? [] : Array.from(current).filter(id => !previous.has(id));
+  const seen = new Set(previous ?? []);
+  current.forEach(id => seen.add(id));
+  return { seen, added };
+}
+
 export function getBookingBucket(booking: DashboardBooking, now = new Date()): BookingBucket {
   if (booking.status === "cancelled") return "cancelled";
   if (booking.status === "completed") return "completed";
