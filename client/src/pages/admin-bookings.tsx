@@ -301,7 +301,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                  <div className="p-2 bg-blue-100 rounded-full text-blue-600"><TrendingUp className="h-5 w-5"/></div>
                  <div>
                    <div className="text-xs text-slate-500 font-bold uppercase">Upcoming jobs value</div>
-                   <div className="text-lg font-black text-slate-900">${summary.upcomingEstimate.toFixed(2)}</div>
+                   <div className="text-lg font-black text-slate-900">{bookingsUpdatedAt ? "$" + summary.upcomingEstimate.toFixed(2) : "—"}</div>
                    <p className="text-xs text-slate-500">Not paid yet</p>
                  </div>
                </Card>
@@ -309,13 +309,13 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                  <div className="p-2 bg-slate-100 rounded-full text-slate-600"><Users className="h-5 w-5"/></div>
                  <div>
                    <div className="text-xs text-slate-500 font-bold uppercase">Upcoming jobs</div>
-                   <div className="text-lg font-black text-slate-900">{summary.upcomingJobs}</div>
+                   <div className="text-lg font-black text-slate-900">{bookingsUpdatedAt ? summary.upcomingJobs : "—"}</div>
                  </div>
                </Card>
                <Card className="p-4 flex items-center gap-3 border-amber-200 bg-amber-50">
                  <div>
                    <div className="text-xs text-slate-600 font-bold uppercase">Needs follow-up</div>
-                   <div className="text-lg font-black text-slate-900">{summary.followUpsNeeded}</div>
+                   <div className="text-lg font-black text-slate-900">{bookingsUpdatedAt ? summary.followUpsNeeded : "—"}</div>
                  </div>
                </Card>
              </div>
@@ -325,10 +325,10 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
          <div className="space-y-3">
            {notificationQuery.isError ? (
              <div role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">
-               <p><strong>Email tracking isn't turned on yet.</strong> Booking emails still go out as usual. You just can't see whether each one was sent here yet.</p>
+               <p><strong>Email history is unavailable.</strong> Your bookings are saved. Check your inbox before sending another copy.</p>
                <details className="mt-1 text-xs text-slate-500">
-                 <summary className="cursor-pointer">Advanced details</summary>
-                 <p className="mt-1">The booking_notification_deliveries table doesn't exist yet. After a database backup, run scripts/migrate-booking-notifications.sql to turn tracking on.</p>
+                 <summary className="cursor-pointer">Advanced Details</summary>
+                 <p className="mt-1">The email history request failed. Refresh to check again. A connection problem, expired access or missing tracking table can cause this.</p>
                </details>
              </div>
            ) : null}
@@ -339,7 +339,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                  : bookingsUpdatedAt ? "Updated " + new Date(bookingsUpdatedAt).toLocaleTimeString() + " · checks for new bookings every 30 seconds"
                  : "Checking for bookings…"}
              </div>
-             <Button size="sm" variant="outline" disabled={bookingsFetching} onClick={() => void refreshBookings()}>
+             <Button size="sm" variant="outline" disabled={bookingsFetching} onClick={() => { void refreshBookings(); void notificationQuery.refetch(); }}>
                {bookingsFetching ? "Refreshing..." : "Refresh"}
              </Button>
            </div>
@@ -455,7 +455,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                                    if (window.confirm(`Resend the booking email to ${who === "you" ? "yourself" : booking.name || "the customer"}? This sends a real email.`)) retryNotification.mutate(delivery);
                                  }}>Resend</Button>
                              ) : null}
-                             {delivery?.code && delivery.status !== "accepted" ? <details className="w-full text-slate-400"><summary className="cursor-pointer">Advanced details</summary>Status: {delivery.status} · code: {delivery.code} · attempts: {delivery.attempts}</details> : null}
+                             {delivery?.code && delivery.status !== "accepted" ? <details className="w-full text-slate-400"><summary className="cursor-pointer">Advanced Details</summary>Status: {delivery.status} · code: {delivery.code} · attempts: {delivery.attempts}</details> : null}
                            </div>;
                          })}
                        </div>}
