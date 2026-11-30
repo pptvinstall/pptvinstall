@@ -29,3 +29,11 @@ test("known city pages retain local metadata", () => {
   assert.equal(metadata.canonical, "https://pptvinstall.com/areas/decatur");
   assert.equal(metadata.robots, "index, follow");
 });
+test("the deals page loads normally but stays out of Google until deals are published", () => {
+  const metadata = getPageMetadata("/deals");
+  assert.equal(metadata.known, true, "/deals must not answer 404");
+  assert.equal(metadata.robots, "noindex, follow");
+  assert.equal(metadata.canonical, null);
+  assert.equal(metadata.sensitive, false);
+  assert.match(metadata.title, /Deals/);
+});
