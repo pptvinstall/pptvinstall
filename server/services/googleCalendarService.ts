@@ -744,7 +744,7 @@ const isPlaceholder = (value: string) => {
 // Determine if we should use real credentials or mock mode
 const useRealCredentials = !isPlaceholder(GOOGLE_CALENDAR_ID) && !isPlaceholder(GOOGLE_API_KEY);
 
-logger.debug(`API Key: "${GOOGLE_API_KEY}"`, {});
+// Never log API credentials, including in debug output.
 logger.debug(`Calendar ID: "${GOOGLE_CALENDAR_ID}"`, {});
 logger.debug(`API Key is placeholder: ${isPlaceholder(GOOGLE_API_KEY)}`, {});
 logger.debug(`Calendar ID is placeholder: ${isPlaceholder(GOOGLE_CALENDAR_ID)}`, {});

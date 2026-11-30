@@ -2,6 +2,8 @@ import { createGuardedTransport, outboundSuppressed } from "./outbound";
 import { format } from "date-fns";
 import { addHours, formatICSDate, parseBookingDateTime } from "./services/calendarService";
 import type { InsertContactMessage } from "@shared/schema";
+import type { NotificationChannel, NotificationOutcome } from "@shared/booking-notifications";
+import { sendTrackedMail } from "./services/bookingMail";
 
 const transporter = createGuardedTransport({
   service: "gmail",
@@ -51,6 +53,8 @@ type LineItem = { name: string; total: number };
 export type BookingEmailDelivery = {
   customerEmailSent: boolean;
   ownerEmailSent: boolean;
+  customer: NotificationOutcome;
+  owner: NotificationOutcome;
 };
 
 function getFromAddress() {
@@ -98,7 +102,7 @@ function renderItemsText(items: LineItem[]) {
 function getGoogleCalendarUrl(booking: any, summary: string) {
   const start = parseBookingDateTime(booking.preferredDate, booking.appointmentTime);
   const end = addHours(start, 2);
-  const location = `${booking.streetAddress} ${booking.city} GA ${booking.zipCode}`;
+  const location = `${booking.streetAddress} ${booking.city} ${booking.state || "GA"} ${booking.zipCode}`;
   const details =
     `Services: ${summary}\n` +
     `Total: $${booking.pricingTotal ?? "TBD"}\n` +
@@ -117,7 +121,7 @@ function getGoogleCalendarUrl(booking: any, summary: string) {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
-export async function sendBookingEmails(booking: any): Promise<BookingEmailDelivery> {
+export async function sendBookingEmails(booking: any, onlyChannel?: NotificationChannel): Promise<BookingEmailDelivery> {
   const [firstName] = String(booking.name || "").split(" ");
   const appointmentLabel = formatAppointment(booking.preferredDate, booking.appointmentTime);
   const items = parseLineItems(booking);
@@ -168,8 +172,8 @@ export async function sendBookingEmails(booking: any): Promise<BookingEmailDeliv
         <p style="margin-top:18px;"><strong>Estimated Total:</strong> $${booking.pricingTotal ?? "TBD"}</p>
         <div style="margin-top:18px;padding:16px;background:#eff6ff;border-radius:12px;">
           <p style="margin:0 0 8px;"><strong>What happens next</strong></p>
-          <p style="margin:0 0 6px;">1. We confirm your appointment within 1 hour.</p>
-          <p style="margin:0 0 6px;">2. We send a reminder the day before.</p>
+          <p style="margin:0 0 6px;">1. We review your request and contact you to confirm availability.</p>
+          <p style="margin:0 0 6px;">2. Contact us if you need to change your request.</p>
           <p style="margin:0;">3. We show up and get it done.</p>
         </div>
         <p style="margin-top:18px;">Questions? Call 404-702-4748 or email pptvinstall@gmail.com.</p>
@@ -191,55 +195,42 @@ export async function sendBookingEmails(booking: any): Promise<BookingEmailDeliv
 
   const customerText =
     `Hi ${firstName || "there"}!\n\n` +
-    `Your appointment request is set for ${appointmentLabel} at ${address}.\n\n` +
+    `Your appointment request was received for ${appointmentLabel} at ${address}. Availability still needs confirmation.\n\n` +
     (calendarUrl ? `Add to Calendar: ${calendarUrl}\n` : "") +
     `Google Calendar: ${googleCalendarUrl}\n\n` +
     `${itemsText}\n\n` +
     `Estimated total: $${booking.pricingTotal ?? "TBD"}\n\n` +
     `What happens next:\n` +
-    `1. We confirm within 1 hour.\n` +
-    `2. We send a reminder the day before.\n` +
+    `1. We review your request and contact you to confirm availability.\n` +
+    `2. Contact us if you need to change your request.\n` +
     `3. We show up and get it done.\n\n` +
     `Questions? 404-702-4748 or pptvinstall@gmail.com\n` +
     `No payment required until after the job is complete.`;
 
   // Attempt both notifications independently. A bad customer address should
   // never prevent the business owner from learning about a saved booking.
-  const [customerResult, ownerResult] = await Promise.allSettled([
-    transporter.sendMail({
+  const safety = { suppressed: outboundSuppressed(), configured: Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) };
+  const skipped: NotificationOutcome = { status: "unknown", code: "channel_not_attempted" };
+  const [customer, owner] = await Promise.all([
+    onlyChannel === "owner_email" ? Promise.resolve(skipped) : sendTrackedMail(transporter, {
       from: getFromAddress(),
       to: booking.email,
       subject: customerSubject,
       html: customerHtml,
       text: customerText,
-    }),
-    transporter.sendMail({
+    }, safety),
+    onlyChannel === "customer_email" ? Promise.resolve(skipped) : sendTrackedMail(transporter, {
       from: getFromAddress(),
       to: getAdminAddress(),
       subject: ownerSubject,
       html: ownerHtml,
       text: ownerText,
-    }),
+    }, safety),
   ]);
-
-  const customerEmailSent = customerResult.status === "fulfilled" && !outboundSuppressed();
-  const ownerEmailSent = ownerResult.status === "fulfilled" && !outboundSuppressed();
-
-  if (customerResult.status === "rejected") {
-    console.error("[booking-email] customer confirmation failed", {
-      bookingId: booking.id,
-      reason: customerResult.reason instanceof Error ? customerResult.reason.message : "unknown_error",
-    });
-  }
-  if (ownerResult.status === "rejected") {
-    console.error("[booking-email] owner notification failed", {
-      bookingId: booking.id,
-      reason: ownerResult.reason instanceof Error ? ownerResult.reason.message : "unknown_error",
-    });
-  }
-
-  console.info("[booking-email] delivery", { bookingId: booking.id, customerEmailSent, ownerEmailSent });
-  return { customerEmailSent, ownerEmailSent };
+  const customerEmailSent = customer.status === "accepted";
+  const ownerEmailSent = owner.status === "accepted";
+  console.info("[booking-email] SMTP handoff", { bookingId: booking.id, customer: customer.status, owner: owner.status });
+  return { customerEmailSent, ownerEmailSent, customer, owner };
 }
 
 export async function sendContactMessageEmail(message: InsertContactMessage) {
