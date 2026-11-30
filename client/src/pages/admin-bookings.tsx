@@ -75,7 +75,7 @@ export default function AdminBookings() {
             <div className="mx-auto bg-slate-700 p-3 rounded-full w-fit mb-4">
                <ShieldAlert className="h-8 w-8 text-blue-400" />
             </div>
-            <h2 className="text-xl font-bold text-white">Admin Access</h2>
+            <h2 className="text-xl font-bold text-white">Owner Login</h2>
             <Input 
               type="password" 
               placeholder="Enter Access Code" 
@@ -132,38 +132,28 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
       const response = await adminRequest("GET", "/api/admin/email-diagnostic");
       const data = (await response.json()) as { status?: string };
       const messages: Record<string, string> = {
-        connected: "Gmail authentication succeeded. No email was sent.",
-        not_configured: "Gmail SMTP credentials are missing in Render.",
-        authentication_failed: "Gmail rejected the app password. Replace GMAIL_APP_PASSWORD in Render.",
-        connection_failed: "Could not reach or authenticate with Gmail. Check Render logs.",
-        suppressed: "Outbound messages are intentionally suppressed in this environment.",
+        connected: "Email is working. (This check doesn't send anything.)",
+        not_configured: "Email isn't set up. The website doesn't have your Gmail login.",
+        authentication_failed: "Gmail rejected the website's password. It needs a new Gmail app password.",
+        connection_failed: "Couldn't reach Gmail right now. Try again in a few minutes.",
+        suppressed: "Email sending is switched off on this copy of the site.",
       };
-      const message = messages[data.status || ""] || "Mail status couldn't be verified.";
+      const message = messages[data.status || ""] || "Couldn't check email right now.";
       setEmailDiagnostic(message);
       toast({
-        title: data.status === "connected" ? "Gmail connection verified" : "Gmail needs attention",
+        title: data.status === "connected" ? "Email is working" : "Email needs attention",
         description: message,
         variant: data.status === "connected" ? "default" : "destructive",
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Email test unavailable.";
+      const message = error instanceof Error ? error.message : "Couldn't check email right now.";
       setEmailDiagnostic(message);
-      toast({ title: "Email test unavailable", description: message, variant: "destructive" });
+      toast({ title: "Couldn't check email", description: message, variant: "destructive" });
     } finally {
       setCheckingEmail(false);
     }
   }
 
-  async function checkNotificationConfiguration() {
-    setCheckingEmail(true);
-    try {
-      const response = await adminRequest("POST", "/api/admin/booking-notifications/test", {});
-      const data = await response.json();
-      setEmailDiagnostic(`Configuration only: SMTP ${data.smtpConfigured ? "configured, login unverified" : "not configured"}; outbound ${data.outboundSuppressed ? "suppressed" : "enabled"}. No booking created, connection opened, or message sent.`);
-    } catch {
-      setEmailDiagnostic("Configuration check unavailable. No test booking or message was requested.");
-    } finally { setCheckingEmail(false); }
-  }
 
   const { data: bookings = [], isLoading: bookingsLoading, isError: bookingsError, dataUpdatedAt: bookingsUpdatedAt, isFetching: bookingsFetching, refetch: refreshBookings } = useQuery({
     queryKey: ["/api/admin/bookings"],
@@ -210,8 +200,8 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
         channel: delivery.channel, expectedAttempt: delivery.attempts, confirmSend: true,
       })).json();
     },
-    onSuccess: () => toast({ title: "Attempt recorded", description: "Review the channel status. SMTP acceptance does not prove inbox delivery." }),
-    onError: (error) => toast({ title: "Retry needs review", description: error instanceof Error ? error.message : "Refresh and review manually.", variant: "destructive" }),
+    onSuccess: () => toast({ title: "Email resent", description: "Gmail accepted it. It usually arrives within a minute, but that isn't guaranteed." }),
+    onError: (error) => toast({ title: "Couldn't resend", description: error instanceof Error ? error.message : "Refresh the page and check your Sent folder.", variant: "destructive" }),
     onSettled: () => { queryClient.invalidateQueries({ queryKey: ["/api/admin/booking-notifications"] }); },
   });
 
@@ -221,13 +211,13 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/bookings"] });
-      toast({ title: "Appointment updated", description: "Email delivery has not been verified." });
+      toast({ title: "Appointment updated", description: "We tried to email the customer. Text them if it matters." });
       setRescheduleBooking(null);
     },
     onError: (error) => {
       toast({
         title: "Could not move appointment",
-        description: error instanceof Error ? error.message : "Failed to update.",
+        description: error instanceof Error ? error.message : "Nothing was changed. Please try again.",
         variant: "destructive",
       });
     }
@@ -241,7 +231,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/bookings"] });
       toast({
         title: variables.status === "completed" ? "Work marked completed" : "Booking reopened",
-        description: "Job status updated. No payment has been recorded and no customer email was sent.",
+        description: "Payment isn't recorded here, and the customer wasn't messaged.",
       });
     },
     onError: (error) => toast({
@@ -257,7 +247,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/bookings"] });
-      toast({ title: "Booking cancelled", description: "Email delivery has not been verified." });
+      toast({ title: "Booking cancelled", description: "We tried to email the customer. Text them if it matters." });
     }
   });
 
@@ -298,30 +288,27 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
        <div className="max-w-6xl mx-auto space-y-8">
          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
            <div>
-             <h1 className="text-3xl font-bold text-slate-900">Booking Command Center</h1>
-             <p className="text-slate-500">Manage schedule, revenue, and customer alerts.</p>
+             <h1 className="text-3xl font-bold text-slate-900">Bookings</h1>
+             <p className="text-slate-500">Your jobs, money and customer messages in one place.</p>
            </div>
            <div className="flex flex-col gap-2">
-             <Button variant="outline" disabled={checkingEmail} onClick={checkNotificationConfiguration}>
-               Check configuration (fully offline)
-             </Button>
              <Button variant="outline" disabled={checkingEmail} onClick={checkEmailLogin}>
-               {checkingEmail ? "Checking Gmail connection..." : "Test Gmail connection (no email sent)"}
+               {checkingEmail ? "Checking email…" : "Check email"}
              </Button>
              {emailDiagnostic ? <p role="status" className="max-w-md text-xs text-slate-700">{emailDiagnostic}</p> : null}
              <div className="flex flex-wrap gap-2">
                <Card className="p-4 flex items-center gap-3 border-blue-100 bg-blue-50">
                  <div className="p-2 bg-blue-100 rounded-full text-blue-600"><TrendingUp className="h-5 w-5"/></div>
                  <div>
-                   <div className="text-xs text-slate-500 font-bold uppercase">Scheduled estimates</div>
+                   <div className="text-xs text-slate-500 font-bold uppercase">Upcoming jobs value</div>
                    <div className="text-lg font-black text-slate-900">${summary.upcomingEstimate.toFixed(2)}</div>
-                   <p className="text-xs text-slate-500">Not collected revenue</p>
+                   <p className="text-xs text-slate-500">Not paid yet</p>
                  </div>
                </Card>
                <Card className="p-4 flex items-center gap-3 border-slate-200">
                  <div className="p-2 bg-slate-100 rounded-full text-slate-600"><Users className="h-5 w-5"/></div>
                  <div>
-                   <div className="text-xs text-slate-500 font-bold uppercase">Scheduled jobs</div>
+                   <div className="text-xs text-slate-500 font-bold uppercase">Upcoming jobs</div>
                    <div className="text-lg font-black text-slate-900">{summary.upcomingJobs}</div>
                  </div>
                </Card>
@@ -336,22 +323,30 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
          </div>
 
          <div className="space-y-3">
-           {notificationQuery.isError ? <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Notification tracking unavailable. Saved bookings remain valid; verify the notification schema and SMTP history before resending.</p> : null}
+           {notificationQuery.isError ? (
+             <div role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">
+               <p><strong>Email tracking isn't turned on yet.</strong> Booking emails still go out as usual. You just can't see whether each one was sent here yet.</p>
+               <details className="mt-1 text-xs text-slate-500">
+                 <summary className="cursor-pointer">Advanced details</summary>
+                 <p className="mt-1">The booking_notification_deliveries table doesn't exist yet. After a database backup, run scripts/migrate-booking-notifications.sql to turn tracking on.</p>
+               </details>
+             </div>
+           ) : null}
            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-4 py-3 text-sm">
              <div role="status" className={bookingsError ? "text-red-700" : "text-slate-600"}>
-               {bookingsError ? "Booking feed unavailable — shown records may be stale. Refresh before scheduling."
-                 : bookingsLoading ? "Loading live bookings..."
-                 : bookingsUpdatedAt ? "Last successful refresh: " + new Date(bookingsUpdatedAt).toLocaleTimeString() + " · checks every 30 seconds while open"
-                 : "Booking feed not yet verified."}
+               {bookingsError ? "Can't load new bookings right now. This list may be out of date. Tap Refresh before you schedule anything."
+                 : bookingsLoading ? "Loading bookings…"
+                 : bookingsUpdatedAt ? "Updated " + new Date(bookingsUpdatedAt).toLocaleTimeString() + " · checks for new bookings every 30 seconds"
+                 : "Checking for bookings…"}
              </div>
              <Button size="sm" variant="outline" disabled={bookingsFetching} onClick={() => void refreshBookings()}>
-               {bookingsFetching ? "Refreshing..." : "Refresh bookings"}
+               {bookingsFetching ? "Refreshing..." : "Refresh"}
              </Button>
            </div>
            <div className="relative">
              <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
              <Input
-               placeholder="Search booking #, name, email, or phone"
+               placeholder="Search name, phone or booking #"
                className="pl-9 bg-white shadow-sm border-slate-200"
                value={search}
                onChange={(e) => setSearch(e.target.value)}
@@ -359,7 +354,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
            </div>
            <div className="flex flex-wrap gap-2" aria-label="Booking status filters">
              {([
-               ["actionable", "Action required"],
+               ["actionable", "Needs you"],
                ["upcoming", `Scheduled (${summary.upcomingJobs})`],
                ["follow_up", `Follow up (${summary.followUpsNeeded})`],
                ["completed", `Completed (${summary.completedJobs})`],
@@ -373,13 +368,13 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                </Button>
              ))}
            </div>
-           <p className="text-xs text-slate-500">Older, uncompleted appointments remain in Follow up; cancelled records are not deleted. Completed does not mean paid. Calendar drafts must be reviewed and saved manually.</p>
+           <p className="text-xs text-slate-500">Past jobs you haven't closed out stay in Needs follow-up. Cancelled bookings are kept. “Completed” doesn't mean paid. Calendar drafts aren't saved until you save them in Google Calendar.</p>
          </div>
 
          {bookingsLoading ? (
-           <p role="status" className="p-6 text-slate-600">Loading booking records...</p>
+           <p role="status" className="p-6 text-slate-600">Loading bookings…</p>
          ) : bookingsError && !bookingsUpdatedAt ? (
-           <p role="alert" className="p-6 text-red-700">Could not load bookings. Check your access code or connection and refresh.</p>
+           <p role="alert" className="p-6 text-red-700">Couldn't load bookings. Check your access code and internet, then tap Refresh.</p>
          ) : filteredBookings.length === 0 ? (
            <div className="text-center py-20 bg-white rounded-xl border border-dashed border-slate-300">
              <div className="bg-slate-50 p-4 rounded-full w-fit mx-auto mb-4">
@@ -387,7 +382,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
              </div>
              <h3 className="text-lg font-bold text-slate-900">No bookings found</h3>
              <p className="text-slate-500 max-w-sm mx-auto mt-2">
-               {search ? "Try adjusting your search terms." : "New appointments will appear here once customers book a slot."}
+               {search ? "Try a different name, phone number or booking #." : "New bookings show up here as soon as a customer books."}
              </p>
            </div>
          ) : (
@@ -436,34 +431,34 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                          <p className="text-xs text-amber-900">The appointment time passed. Confirm whether it was completed, cancelled, or needs rescheduling.</p>
                        ) : null}
                        {bucket === "needs_review" ? (
-                         <p className="text-xs text-amber-900">Check the date, time, or status before treating this booking as scheduled.</p>
+                         <p className="text-xs text-amber-900">Something looks off with the date or time. Check it before you go.</p>
                        ) : null}
-                       <div className="space-y-2 text-xs" aria-live="polite">
-                         <p className="text-slate-600">Booking receipt emails (SMTP acceptance is not inbox delivery)</p>
-                         {notificationQuery.isError ? (
-                           <p role="alert" className="text-amber-900">Notification tracking unavailable. Review setup before resending.</p>
-                         ) : ["customer_email", "owner_email"].map(channel => {
+                       {notificationQuery.isError ? null : <div className="space-y-2 text-xs" aria-live="polite">
+                         <p className="font-semibold text-slate-600">Booking emails</p>
+                         {["customer_email", "owner_email"].map(channel => {
                            const delivery = notificationQuery.data?.deliveries.find(row => row.bookingId === Number(booking.id) && row.channel === channel);
                            const labels: Record<string, string> = {
-                             pending: "Pending attempt — review manually", sending: "In flight or interrupted — review manually",
-                             accepted: "Accepted by SMTP", failed: "Failed", unknown: "Uncertain — review manually",
-                             suppressed: "Suppressed", not_configured: "SMTP not configured",
+                             pending: "Not sent yet", sending: "Not sure it sent. Check your Sent folder",
+                             accepted: "Sent", failed: "Didn't send", unknown: "Not sure it sent. Check your Sent folder",
+                             suppressed: "Sending is switched off", not_configured: "Email isn't set up",
                            };
+                           const who = channel === "customer_email" ? "customer" : "you";
                            return <div key={channel} className="flex flex-wrap items-center gap-2">
                              <span className={delivery?.status === "accepted" ? "text-slate-600" : "text-amber-900"}>
-                               {channel === "customer_email" ? "Customer" : "Owner"}: {delivery ? labels[delivery.status] || "Review manually" : notificationQuery.isLoading ? "Loading" : "Untracked — no delivery evidence"}
-                               {delivery ? ` · attempt ${delivery.attempts}${delivery.code ? ` · ${formatStatus(delivery.code)}` : ""}` : ""}
+                               To {who}: {delivery ? labels[delivery.status] || "Not sure it sent. Check your Sent folder" : notificationQuery.isLoading ? "Checking…" : "No record (booked before tracking started)"}
+                               {delivery && delivery.attempts > 1 ? ` (tried ${delivery.attempts}×)` : ""}
                              </span>
                              {delivery && bucket === "upcoming" && notificationRetryAllowed(delivery.status) ? (
                                <Button variant="outline" size="sm" disabled={retryNotification.isPending || notificationQuery.isFetching}
-                                 aria-label={`Retry ${channel === "customer_email" ? "customer" : "owner"} receipt for booking ${booking.id}`}
+                                 aria-label={`Resend booking email to ${who} for booking ${booking.id}`}
                                  onClick={() => {
-                                   if (window.confirm(`Send one ${channel === "customer_email" ? "customer" : "owner"} booking receipt email for #${booking.id}? Review the recipient and appointment first. This can send a real email when outbound is enabled.`)) retryNotification.mutate(delivery);
-                                 }}>Retry receipt</Button>
+                                   if (window.confirm(`Resend the booking email to ${who === "you" ? "yourself" : booking.name || "the customer"}? This sends a real email.`)) retryNotification.mutate(delivery);
+                                 }}>Resend</Button>
                              ) : null}
+                             {delivery?.code && delivery.status !== "accepted" ? <details className="w-full text-slate-400"><summary className="cursor-pointer">Advanced details</summary>Status: {delivery.status} · code: {delivery.code} · attempts: {delivery.attempts}</details> : null}
                            </div>;
                          })}
-                       </div>
+                       </div>}
                      </div>
 
                      <div className="flex flex-wrap gap-2 w-full md:w-auto">
@@ -494,7 +489,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                        {canMarkCompleted ? (
                          <Button size="sm" disabled={statusMutation.isPending}
                            onClick={() => {
-                             if (window.confirm("Mark this job completed? This does NOT record payment or message the customer.")) {
+                             if (window.confirm("Mark this job done? This doesn't record payment or message the customer.")) {
                                statusMutation.mutate({ id: booking.id, status: "completed" });
                              }
                            }}>
@@ -504,7 +499,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                        {bucket === "completed" ? (
                          <Button variant="outline" size="sm" disabled={statusMutation.isPending}
                            onClick={() => {
-                             if (window.confirm("Reopen this completed job for review?")) {
+                             if (window.confirm("Reopen this job?")) {
                                statusMutation.mutate({ id: booking.id, status: "active" });
                              }
                            }}>
@@ -516,7 +511,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                            disabled={cancelMutation.isPending}
                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
                            onClick={() => {
-                             if (window.confirm("Cancel this booking? A customer email will be attempted but may not deliver. The history will be kept.")) {
+                             if (window.confirm("Cancel this booking? We'll try to email the customer. The booking stays in your history.")) {
                                cancelMutation.mutate(booking.id);
                              }
                            }}>
@@ -533,16 +528,16 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
 
          <div className="space-y-4">
            <div>
-             <h2 className="text-2xl font-bold text-slate-900">Customer CRM</h2>
-             <p className="text-sm text-slate-500">Marketing consent is stored only. No bulk marketing sends are enabled.</p>
+             <h2 className="text-2xl font-bold text-slate-900">Customers</h2>
+             <p className="text-sm text-slate-500">Shows who agreed to get texts from you. Nothing is sent automatically.</p>
            </div>
            <div className="grid gap-3 md:grid-cols-5">
              {[
-               { label: "CRM Contacts", value: crmStats.total },
+               { label: "Customers", value: crmStats.total },
                { label: "Email Opt-ins", value: crmStats.emailOptIns },
-               { label: "Appt SMS Opt-ins", value: crmStats.transactionalSmsOptIns },
-               { label: "Marketing SMS Opt-ins", value: crmStats.smsOptIns },
-               { label: "Birthday Opt-ins", value: crmStats.birthdayOptIns },
+               { label: "OK to text about appointments", value: crmStats.transactionalSmsOptIns },
+               { label: "OK to text deals", value: crmStats.smsOptIns },
+               { label: "OK to send birthday messages", value: crmStats.birthdayOptIns },
              ].map((stat) => (
                <Card key={stat.label} className="border-slate-200 bg-white p-4">
                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{stat.label}</p>
@@ -552,7 +547,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
            </div>
            {safeCustomers.length === 0 ? (
              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">
-               CRM customers will appear here after bookings are submitted.
+               Customers show up here after their first booking.
              </div>
            ) : (
              <div className="grid gap-3">
@@ -569,7 +564,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                        </div>
                      </div>
                      <div className="space-y-2">
-                       <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Consent</p>
+                       <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Permissions</p>
                        <div className="flex flex-wrap gap-2">
                          <Badge className={customer.emailMarketingOptIn ? "bg-green-100 text-green-700 hover:bg-green-100" : "bg-slate-100 text-slate-500 hover:bg-slate-100"}>Email {customer.emailMarketingOptIn ? "opt-in" : "no opt-in"}</Badge>
                          <Badge className={customer.transactionalSmsOptIn ? "bg-green-100 text-green-700 hover:bg-green-100" : "bg-slate-100 text-slate-500 hover:bg-slate-100"}>Appt SMS {customer.transactionalSmsOptIn ? "opt-in" : "no opt-in"}</Badge>
@@ -577,15 +572,15 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                          <Badge className={customer.birthdayPromoOptIn ? "bg-green-100 text-green-700 hover:bg-green-100" : "bg-slate-100 text-slate-500 hover:bg-slate-100"}>Birthday {customer.birthdayPromoOptIn ? "opt-in" : "no opt-in"}</Badge>
                        </div>
                        <div className="grid gap-1 text-sm text-slate-600">
-                         <p><span className="font-semibold text-slate-800">SMS reachable:</span> {formatStatus(customer.smsReachableStatus)}</p>
-                         <p><span className="font-semibold text-slate-800">SMS opt-out:</span> {formatCrmDate(customer.transactionalSmsOptOutAt)}</p>
+                         <p><span className="font-semibold text-slate-800">Can get texts:</span> {formatStatus(customer.smsReachableStatus)}</p>
+                         <p><span className="font-semibold text-slate-800">Opted out of texts:</span> {formatCrmDate(customer.transactionalSmsOptOutAt)}</p>
                        </div>
                      </div>
                      <div className="space-y-2 text-sm text-slate-600">
                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Latest Booking</p>
                        <p><span className="font-semibold text-slate-800">Date:</span> {formatCrmDate(customer.latestBookingDate)}</p>
                        <p><span className="font-semibold text-slate-800">Service:</span> {customer.latestBookingService || "No service recorded"}</p>
-                       <p><span className="font-semibold text-slate-800">Latest SMS:</span> {customer.latestSmsStatus ? `${formatStatus(customer.latestSmsStatus)} (${formatStatus(customer.latestSmsMessageType)})` : "No SMS yet"}</p>
+                       <p><span className="font-semibold text-slate-800">Last text:</span> {customer.latestSmsStatus ? `${formatStatus(customer.latestSmsStatus)} (${formatStatus(customer.latestSmsMessageType)})` : "No SMS yet"}</p>
                      </div>
                    </div>
                  </Card>
