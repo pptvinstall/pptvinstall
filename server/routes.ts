@@ -703,7 +703,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
   app.get("/api/admin/booking-notifications", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try { res.json({ deliveries: await notificationStore.list() }); }
-    catch { res.status(503).json({ message: "Notification tracking unavailable. Do not resend blindly; review setup and SMTP history." }); }
+    catch { res.status(503).json({ message: "Email tracking isn't turned on yet. Booking emails still go out as usual." }); }
   });
 
   // Pure readiness check: no booking insert, SMTP connection, email, SMS or calendar call.
@@ -719,7 +719,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     const id = Number(req.params.id);
     const { channel, expectedAttempt, confirmSend } = req.body ?? {};
     if (!Number.isInteger(id) || id <= 0 || !notificationChannels.includes(channel) || !Number.isInteger(expectedAttempt) || expectedAttempt < 1 || confirmSend !== true) {
-      return res.status(400).json({ message: "Confirm one channel and the current attempt number before sending." });
+      return res.status(400).json({ message: "Refresh the page, then try again." });
     }
     try {
       const booking = await storage.getBookingById(id);
@@ -728,7 +728,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       return res.json({ delivery });
     } catch (error) {
       if (error instanceof NotificationConflict) return res.status(409).json({ message: error.message });
-      return res.status(503).json({ message: "Retry could not be verified. Refresh status and review manually before any further send." });
+      return res.status(503).json({ message: "We couldn't confirm whether that email went out. Check your Sent folder before trying again." });
     }
   });
 

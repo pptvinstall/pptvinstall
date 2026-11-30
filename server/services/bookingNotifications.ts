@@ -42,7 +42,7 @@ export class DbNotificationStore {
   async finish(claim: Row, outcome: NotificationOutcome): Promise<NotificationDelivery> {
     const [row] = await this.db.update(deliveries).set({ ...outcome, code: outcome.code ?? null, updatedAt: new Date() })
       .where(and(eq(deliveries.bookingId, claim.bookingId), eq(deliveries.channel, claim.channel), eq(deliveries.attempts, claim.attempts), eq(deliveries.status, "sending"))).returning();
-    if (!row) throw new NotificationConflict("Notification state changed. Refresh before taking action.");
+    if (!row) throw new NotificationConflict("This email's status just changed. Refresh and check before sending again.");
     return publicRow(row);
   }
 }
@@ -69,16 +69,16 @@ export class BookingNotifications {
   }
   async retry(booking: NotificationBooking, channel: NotificationChannel, expectedAttempt: number): Promise<NotificationDelivery> {
     if (!["active", "scheduled"].includes(String(booking.status)) || atlantaSlotInstant(booking.preferredDate, booking.appointmentTime).getTime() <= Date.now()) {
-      throw new NotificationConflict("Only unchanged future active bookings can retry a booking receipt.");
+      throw new NotificationConflict("You can only resend for upcoming, active bookings.");
     }
-    if (!Number.isInteger(expectedAttempt) || expectedAttempt < 1) throw new NotificationConflict("Refresh notification status before retrying.");
+    if (!Number.isInteger(expectedAttempt) || expectedAttempt < 1) throw new NotificationConflict("Refresh the page, then try again.");
     return this.attempt(booking, channel, expectedAttempt, true);
   }
   private async attempt(booking: NotificationBooking, channel: NotificationChannel, expectedAttempt: number, retry: boolean): Promise<NotificationDelivery> {
     const existing = await this.store.get(Number(booking.id), channel);
-    if (!existing || existing.fingerprint !== fingerprint(booking)) throw new NotificationConflict("Booking changed or has no tracked notification. Review manually.");
+    if (!existing || existing.fingerprint !== fingerprint(booking)) throw new NotificationConflict("This booking changed since the email went out, so it can't be resent automatically. Contact the customer directly.");
     const claim = await this.store.claim(Number(booking.id), channel, expectedAttempt, retry);
-    if (!claim) throw new NotificationConflict("Attempt already claimed, accepted, or uncertain. Refresh and review manually.");
+    if (!claim) throw new NotificationConflict("This email was already sent or is still being sent. Refresh before trying again so the customer doesn't get it twice.");
     let outcome: NotificationOutcome;
     try { outcome = await this.send(booking, channel); }
     catch { outcome = { status: "unknown", code: "transport_unknown" }; }
