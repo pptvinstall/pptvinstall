@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { pgTable, serial, text, varchar, timestamp, boolean, integer, jsonb, uniqueIndex, json, uuid } from 'drizzle-orm/pg-core';
 import { createInsertSchema } from 'drizzle-zod';
 import { relations } from 'drizzle-orm';
+export { bookingNotificationDeliveries } from './booking-notifications-schema';
 
 // Contact form schema
 export const contactMessageSchema = z.object({

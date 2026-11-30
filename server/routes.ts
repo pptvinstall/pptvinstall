@@ -31,6 +31,8 @@ import { createHostedCheckoutProvider } from "./jobos/payments";
 import { createVisionProvider, type VisionProvider } from "./jobos/vision";
 import { DbJobOsStore } from "./jobos/dbStore";
 import { MemoryJobOsStore } from "./jobos/memoryStore";
+import { BookingNotifications, DbNotificationStore, NotificationConflict } from "./services/bookingNotifications";
+import { notificationChannels, type NotificationChannel } from "@shared/booking-notifications";
 
 function getAdminTokens() {
   const configuredTokens = [
@@ -73,7 +75,12 @@ function requireAdminToken(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function registerRoutes(app: Express): Server {
+export function registerRoutes(app: Express, options: { notificationStore?: DbNotificationStore } = {}): Server {
+  const notificationStore = options.notificationStore ?? new DbNotificationStore(db);
+  const bookingNotifications = new BookingNotifications(notificationStore, async (booking, channel) => {
+    const result = await sendBookingEmails(booking, channel);
+    return channel === "customer_email" ? result.customer : result.owner;
+  });
   app.get("/api/promotions", async (_req, res) => {
     try {
       const today = format(new Date(), "yyyy-MM-dd");
@@ -456,19 +463,18 @@ export function registerRoutes(app: Express): Server {
         bookingId: booking.id,
         hasEmail: Boolean(booking.email),
         phoneLast4: String(booking.phone || "").replace(/\D/g, "").slice(-4),
-        error: err,
+        category: "crm_capture_failed",
       }));
 
       // A saved booking is successful even when SMTP is unavailable. Report the
       // confirmation status honestly instead of claiming an email was sent.
       let confirmationEmailSent = false;
       try {
-        const delivery = await sendBookingEmails(booking);
-        confirmationEmailSent = delivery.customerEmailSent;
-      } catch (error) {
-        console.error("[booking-email] unexpected notification failure", {
+        const deliveries = await bookingNotifications.initial(booking);
+        confirmationEmailSent = deliveries.some(delivery => delivery.channel === "customer_email" && delivery.status === "accepted");
+      } catch {
+        console.error("[booking-email] tracking unavailable or attempt incomplete; booking saved", {
           bookingId: booking.id,
-          reason: error instanceof Error ? error.message : "unknown_error",
         });
       }
       // Phase 2A SMS foundation only: automatic transactional SMS is disabled.
@@ -694,6 +700,38 @@ export function registerRoutes(app: Express): Server {
   // --- ADMIN ROUTES ---
   app.use("/api/admin", requireAdminToken);
 
+  app.get("/api/admin/booking-notifications", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try { res.json({ deliveries: await notificationStore.list() }); }
+    catch { res.status(503).json({ message: "Notification tracking unavailable. Do not resend blindly; review setup and SMTP history." }); }
+  });
+
+  // Pure readiness check: no booking insert, SMTP connection, email, SMS or calendar call.
+  app.post("/api/admin/booking-notifications/test", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ...describeOutboundState(), smtpConfigured: Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD),
+      authenticationVerified: false, sent: false, bookingCreated: false,
+      message: "Configuration check only. Use the SMTP login diagnostic separately; neither proves inbox delivery." });
+  });
+
+  app.post("/api/admin/bookings/:id/notifications/retry", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const id = Number(req.params.id);
+    const { channel, expectedAttempt, confirmSend } = req.body ?? {};
+    if (!Number.isInteger(id) || id <= 0 || !notificationChannels.includes(channel) || !Number.isInteger(expectedAttempt) || expectedAttempt < 1 || confirmSend !== true) {
+      return res.status(400).json({ message: "Confirm one channel and the current attempt number before sending." });
+    }
+    try {
+      const booking = await storage.getBookingById(id);
+      if (!booking) return res.status(404).json({ message: "Booking not found." });
+      const delivery = await bookingNotifications.retry(booking, channel as NotificationChannel, expectedAttempt);
+      return res.json({ delivery });
+    } catch (error) {
+      if (error instanceof NotificationConflict) return res.status(409).json({ message: error.message });
+      return res.status(503).json({ message: "Retry could not be verified. Refresh status and review manually before any further send." });
+    }
+  });
+
   app.get("/api/admin/email-diagnostic", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     // Only available after x-admin-token authorization. Never include credentials.
@@ -702,6 +740,7 @@ export function registerRoutes(app: Express): Server {
   });
 
   app.get("/api/admin/bookings", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const bookings = await storage.getAllBookings();
       res.json(bookings);
