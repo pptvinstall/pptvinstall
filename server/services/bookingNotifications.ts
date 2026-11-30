@@ -50,7 +50,21 @@ export class DbNotificationStore {
 export class BookingNotifications {
   constructor(private store: DbNotificationStore, private send: (booking: NotificationBooking, channel: NotificationChannel) => Promise<NotificationOutcome>) {}
   async initial(booking: NotificationBooking): Promise<NotificationDelivery[]> {
-    await this.store.ensure(booking);
+    try {
+      await this.store.ensure(booking);
+    } catch {
+      // Tracking storage is unavailable (e.g. the reviewed migration has not
+      // been applied yet). No row was written, so nothing has been claimed or
+      // sent: send each channel exactly once, untracked, as before tracking
+      // existed. A saved booking must never silently lose its receipts.
+      console.error("[booking-email] notification tracking unavailable; sending untracked", { bookingId: booking.id });
+      return Promise.all(notificationChannels.map(async channel => {
+        let outcome: NotificationOutcome;
+        try { outcome = await this.send(booking, channel); }
+        catch { outcome = { status: "unknown", code: "transport_unknown" }; }
+        return { bookingId: Number(booking.id), channel, status: outcome.status, attempts: 1, code: outcome.code ?? null, updatedAt: new Date().toISOString() };
+      }));
+    }
     return Promise.all(notificationChannels.map(channel => this.attempt(booking, channel, 0, false)));
   }
   async retry(booking: NotificationBooking, channel: NotificationChannel, expectedAttempt: number): Promise<NotificationDelivery> {

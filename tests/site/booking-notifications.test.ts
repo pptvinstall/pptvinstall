@@ -67,13 +67,6 @@ test("retries refuse changed, cancelled, expired and untracked bookings", async 
   } finally { await client.close(); }
 });
 
-test("no transport is invoked when durable tracking cannot be initialized", async () => {
-  const { client, service } = await setup(async () => { assert.fail("send without durable tracking"); });
-  await client.exec("DROP TABLE booking_notification_deliveries");
-  await assert.rejects(() => service.initial(booking));
-  await client.close();
-});
-
 test("an accepted send with a failed status write stays blocked after restart", async () => {
   let sends = 0;
   const { client, store, service } = await setup(async () => { sends++; return { status: "accepted" }; });
@@ -102,5 +95,25 @@ test("reviewed additive migration can be rerun without clearing delivery evidenc
     await service.initial(booking);
     await client.exec(readFileSync(new URL("../../scripts/migrate-booking-notifications.sql", import.meta.url), "utf8"));
     assert.ok((await store.list()).every(row => row.status === "accepted" && row.attempts === 1));
+  } finally { await client.close(); }
+});
+
+test("missing tracking table never silences booking emails: each channel is sent once, untracked", async () => {
+  const client = new PGlite(); // deliberately WITHOUT the migration: the production state before manual apply
+  const sent: string[] = [];
+  const service = new BookingNotifications(new DbNotificationStore(drizzle(client)), async (_b, channel) => { sent.push(channel); return { status: "accepted", code: "smtp_accepted" }; });
+  try {
+    const deliveries = await service.initial(booking);
+    assert.deepEqual(sent.sort(), ["customer_email", "owner_email"]);
+    assert.ok(deliveries.every(d => d.status === "accepted" && d.attempts === 1));
+  } finally { await client.close(); }
+});
+
+test("untracked fallback reports a thrown transport as unknown instead of failing the booking", async () => {
+  const client = new PGlite();
+  const service = new BookingNotifications(new DbNotificationStore(drizzle(client)), async () => { throw new Error("socket closed"); });
+  try {
+    const deliveries = await service.initial(booking);
+    assert.ok(deliveries.every(d => d.status === "unknown" && d.code === "transport_unknown"));
   } finally { await client.close(); }
 });
