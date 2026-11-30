@@ -100,7 +100,7 @@ export default function Confirmation() {
 
           <div className="space-y-2">
             <Button asChild className="w-full bg-blue-600 hover:bg-blue-700 text-white">
-              <a href="sms:4047024748"><MessageSquare className="mr-2 h-4 w-4" /> Text us to confirm</a>
+              <a href={receipt?.reference ? `sms:4047024748?body=${encodeURIComponent("Hi! I would like to confirm my PPTVInstall booking #" + receipt.reference + ".")}` : "sms:4047024748"}><MessageSquare className="mr-2 h-4 w-4" /> Text us to confirm</a>
             </Button>
             <Button asChild variant="outline" className="w-full border-slate-300">
               <a href="tel:4047024748"><Phone className="mr-2 h-4 w-4" /> Call 404-702-4748</a>

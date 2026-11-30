@@ -98,7 +98,7 @@ function renderItemsText(items: LineItem[]) {
 function getGoogleCalendarUrl(booking: any, summary: string) {
   const start = parseBookingDateTime(booking.preferredDate, booking.appointmentTime);
   const end = addHours(start, 2);
-  const location = `${booking.streetAddress} ${booking.city} GA ${booking.zipCode}`;
+  const location = `${booking.streetAddress} ${booking.city} ${booking.state || "GA"} ${booking.zipCode}`;
   const details =
     `Services: ${summary}\n` +
     `Total: $${booking.pricingTotal ?? "TBD"}\n` +

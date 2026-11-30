@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Card } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import {
   bookingSortTime,
   getBookingBucket,
   googleCalendarDraftUrl,
+  observeBookingIds,
   summarizeBookingDashboard,
   type BookingFilter,
 } from "@/lib/booking-dashboard";
@@ -152,13 +153,28 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
     }
   }
 
-  const { data: bookings = [] } = useQuery({
+  const { data: bookings = [], isLoading: bookingsLoading, isError: bookingsError, dataUpdatedAt: bookingsUpdatedAt, isFetching: bookingsFetching, refetch: refreshBookings } = useQuery({
     queryKey: ["/api/admin/bookings"],
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const res = await adminRequest("GET", "/api/admin/bookings");
       return res.json();
     },
   });
+
+  // Alert only on newly observed booking IDs after the first successful load.
+  // This is an open-dashboard fallback, not a background notification service.
+  const seenBookingIds = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!bookingsUpdatedAt || bookingsError || !Array.isArray(bookings)) return;
+    const { seen, added } = observeBookingIds(seenBookingIds.current, bookings);
+    seenBookingIds.current = seen;
+    if (added.length) {
+      toast({ title: added.length === 1 ? "New website booking" : "New website bookings",
+        description: added.map(id => "#" + id).join(", ") + " — review the request and contact the customer." });
+    }
+  }, [bookings, bookingsUpdatedAt, bookingsError, toast]);
 
   const { data: customerResponse = { customers: [] } } = useQuery({
     queryKey: ["/api/admin/customers"],
@@ -221,7 +237,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
   const normalizedSearch = search.trim().toLowerCase();
   const filteredBookings = safeBookings
     .filter((booking: any) => {
-      const isMatch = [booking.name, booking.email, booking.phone]
+      const isMatch = [booking.name, booking.email, booking.phone, String(booking.id), "#" + booking.id]
         .some((value) => String(value || "").toLowerCase().includes(normalizedSearch));
       // When searching, check all history instead of hiding an old customer.
       const chosen = normalizedSearch ? "all" : bookingFilter;
@@ -286,10 +302,21 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
          </div>
 
          <div className="space-y-3">
+           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-4 py-3 text-sm">
+             <div role="status" className={bookingsError ? "text-red-700" : "text-slate-600"}>
+               {bookingsError ? "Booking feed unavailable — shown records may be stale. Refresh before scheduling."
+                 : bookingsLoading ? "Loading live bookings..."
+                 : bookingsUpdatedAt ? "Last successful refresh: " + new Date(bookingsUpdatedAt).toLocaleTimeString() + " · checks every 30 seconds while open"
+                 : "Booking feed not yet verified."}
+             </div>
+             <Button size="sm" variant="outline" disabled={bookingsFetching} onClick={() => void refreshBookings()}>
+               {bookingsFetching ? "Refreshing..." : "Refresh bookings"}
+             </Button>
+           </div>
            <div className="relative">
              <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
              <Input
-               placeholder="Search name, email, or phone (including history)"
+               placeholder="Search booking #, name, email, or phone"
                className="pl-9 bg-white shadow-sm border-slate-200"
                value={search}
                onChange={(e) => setSearch(e.target.value)}
@@ -314,7 +341,11 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
            <p className="text-xs text-slate-500">Older, uncompleted appointments remain in Follow up; cancelled records are not deleted. Completed does not mean paid. Calendar drafts must be reviewed and saved manually.</p>
          </div>
 
-         {filteredBookings.length === 0 ? (
+         {bookingsLoading ? (
+           <p role="status" className="p-6 text-slate-600">Loading booking records...</p>
+         ) : bookingsError && !bookingsUpdatedAt ? (
+           <p role="alert" className="p-6 text-red-700">Could not load bookings. Check your access code or connection and refresh.</p>
+         ) : filteredBookings.length === 0 ? (
            <div className="text-center py-20 bg-white rounded-xl border border-dashed border-slate-300">
              <div className="bg-slate-50 p-4 rounded-full w-fit mx-auto mb-4">
                <Inbox className="h-10 w-10 text-slate-400" />
@@ -350,6 +381,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                      <div className="space-y-2">
                        <div className="flex items-center gap-3">
                          <span className="font-bold text-lg text-slate-900">{booking.name}</span>
+                         <span className="text-xs text-slate-600">#{booking.id}</span>
                          <Badge
                            variant={bucket === "cancelled" ? "destructive" : "secondary"}
                            className={bucket === "upcoming" || bucket === "in_progress" ? "bg-blue-100 text-blue-800 hover:bg-blue-100" : bucket === "past_due" || bucket === "needs_review" ? "bg-amber-100 text-amber-900 hover:bg-amber-100" : ""}
