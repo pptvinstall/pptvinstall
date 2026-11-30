@@ -194,6 +194,16 @@ export default function HomeV2() {
                 </a>
               </div>
 
+              <div className="mt-6 flex flex-col gap-2 rounded-2xl border border-blue-400/30 bg-blue-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-bold text-white">Need your TV mounted today?</p>
+                  <p className="mt-1 text-sm text-slate-300">Same-day appointments depend on your location and our schedule.</p>
+                </div>
+                <a href={`sms:${PHONE_HREF}?body=${encodeURIComponent("Hi! Do you have same-day installation availability? My ZIP code is: ")}`} className="inline-flex shrink-0 items-center gap-2 font-bold text-blue-200 hover:text-white">
+                  <MessageSquare className="h-4 w-4" /> Check availability
+                </a>
+              </div>
+
               <div className="mt-9 grid max-w-2xl gap-3 sm:grid-cols-3">
                 {[
                   "Clear upfront pricing",
