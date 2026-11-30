@@ -294,7 +294,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6 md:p-12 relative">
+    <div className="min-h-screen bg-slate-50 p-4 md:p-12 relative">
        <div className="max-w-6xl mx-auto space-y-8">
          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
            <div>
@@ -302,33 +302,37 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
              <p className="text-slate-500">Manage schedule, revenue, and customer alerts.</p>
            </div>
            <div className="flex flex-col gap-2">
-             <Button variant="outline" disabled={checkingEmail} onClick={checkNotificationConfiguration}>
-               Check configuration (fully offline)
-             </Button>
-             <Button variant="outline" disabled={checkingEmail} onClick={checkEmailLogin}>
-               {checkingEmail ? "Checking Gmail connection..." : "Test Gmail connection (no email sent)"}
-             </Button>
-             {emailDiagnostic ? <p role="status" className="max-w-md text-xs text-slate-700">{emailDiagnostic}</p> : null}
+             <details className="rounded-lg border bg-white px-3 py-2">
+               <summary className="cursor-pointer py-2 font-medium">Advanced Details</summary>
+               <div className="flex flex-col gap-2 py-2">
+                 <Button variant="outline" disabled={checkingEmail} onClick={checkEmailLogin}>
+                   {checkingEmail ? "Checking..." : "Check Gmail"}
+                 </Button>
+                 <Button variant="outline" disabled={checkingEmail} onClick={checkNotificationConfiguration}>Check email settings</Button>
+                 <p className="text-xs text-slate-600">These checks do not send email.</p>
+                 {emailDiagnostic ? <p role="status" className="max-w-md text-sm text-slate-700">{emailDiagnostic}</p> : null}
+               </div>
+             </details>
              <div className="flex flex-wrap gap-2">
                <Card className="p-4 flex items-center gap-3 border-blue-100 bg-blue-50">
                  <div className="p-2 bg-blue-100 rounded-full text-blue-600"><TrendingUp className="h-5 w-5"/></div>
                  <div>
                    <div className="text-xs text-slate-500 font-bold uppercase">Scheduled estimates</div>
-                   <div className="text-lg font-black text-slate-900">${summary.upcomingEstimate.toFixed(2)}</div>
-                   <p className="text-xs text-slate-500">Not collected revenue</p>
+                   <div className="text-lg font-black text-slate-900">{bookingsUpdatedAt ? "$" + summary.upcomingEstimate.toFixed(2) : "—"}</div>
+                   <p className="text-xs text-slate-500">Expected from scheduled jobs</p>
                  </div>
                </Card>
                <Card className="p-4 flex items-center gap-3 border-slate-200">
                  <div className="p-2 bg-slate-100 rounded-full text-slate-600"><Users className="h-5 w-5"/></div>
                  <div>
                    <div className="text-xs text-slate-500 font-bold uppercase">Scheduled jobs</div>
-                   <div className="text-lg font-black text-slate-900">{summary.upcomingJobs}</div>
+                   <div className="text-lg font-black text-slate-900">{bookingsUpdatedAt ? summary.upcomingJobs : "—"}</div>
                  </div>
                </Card>
                <Card className="p-4 flex items-center gap-3 border-amber-200 bg-amber-50">
                  <div>
                    <div className="text-xs text-slate-600 font-bold uppercase">Needs follow-up</div>
-                   <div className="text-lg font-black text-slate-900">{summary.followUpsNeeded}</div>
+                   <div className="text-lg font-black text-slate-900">{bookingsUpdatedAt ? summary.followUpsNeeded : "—"}</div>
                  </div>
                </Card>
              </div>
@@ -336,7 +340,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
          </div>
 
          <div className="space-y-3">
-           {notificationQuery.isError ? <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Notification tracking unavailable. Saved bookings remain valid; verify the notification schema and SMTP history before resending.</p> : null}
+           {notificationQuery.isError ? <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Your bookings are saved. We can’t check email receipts right now. Check your inbox before sending another copy.</p> : null}
            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-4 py-3 text-sm">
              <div role="status" className={bookingsError ? "text-red-700" : "text-slate-600"}>
                {bookingsError ? "Booking feed unavailable — shown records may be stale. Refresh before scheduling."
@@ -373,7 +377,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                </Button>
              ))}
            </div>
-           <p className="text-xs text-slate-500">Older, uncompleted appointments remain in Follow up; cancelled records are not deleted. Completed does not mean paid. Calendar drafts must be reviewed and saved manually.</p>
+           <p className="text-xs text-slate-500">Past jobs stay in Follow up until you update them. Finishing a job and recording payment are separate steps.</p>
          </div>
 
          {bookingsLoading ? (
@@ -439,15 +443,15 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                          <p className="text-xs text-amber-900">Check the date, time, or status before treating this booking as scheduled.</p>
                        ) : null}
                        <div className="space-y-2 text-xs" aria-live="polite">
-                         <p className="text-slate-600">Booking receipt emails (SMTP acceptance is not inbox delivery)</p>
+                         <p className="text-slate-600">Booking emails</p>
                          {notificationQuery.isError ? (
-                           <p role="alert" className="text-amber-900">Notification tracking unavailable. Review setup before resending.</p>
+                           <p role="alert" className="text-amber-900">Email status unavailable.</p>
                          ) : ["customer_email", "owner_email"].map(channel => {
                            const delivery = notificationQuery.data?.deliveries.find(row => row.bookingId === Number(booking.id) && row.channel === channel);
                            const labels: Record<string, string> = {
                              pending: "Pending attempt — review manually", sending: "In flight or interrupted — review manually",
-                             accepted: "Accepted by SMTP", failed: "Failed", unknown: "Uncertain — review manually",
-                             suppressed: "Suppressed", not_configured: "SMTP not configured",
+                             accepted: "Email service accepted it. Inbox delivery is unconfirmed.", failed: "Failed", unknown: "Uncertain — review manually",
+                             suppressed: "Sending is turned off", not_configured: "Email setup is incomplete",
                            };
                            return <div key={channel} className="flex flex-wrap items-center gap-2">
                              <span className={delivery?.status === "accepted" ? "text-slate-600" : "text-amber-900"}>
@@ -459,7 +463,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                                  aria-label={`Retry ${channel === "customer_email" ? "customer" : "owner"} receipt for booking ${booking.id}`}
                                  onClick={() => {
                                    if (window.confirm(`Send one ${channel === "customer_email" ? "customer" : "owner"} booking receipt email for #${booking.id}? Review the recipient and appointment first. This can send a real email when outbound is enabled.`)) retryNotification.mutate(delivery);
-                                 }}>Retry receipt</Button>
+                                 }}>Resend email</Button>
                              ) : null}
                            </div>;
                          })}

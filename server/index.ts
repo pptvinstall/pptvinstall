@@ -6,7 +6,6 @@ import { checkDatabaseConnection, db } from "./db";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { alertOnError } from "./services/errorAlertService";
-import { startScheduler } from "./services/schedulerService";
 import { assertSafeBoot } from "./outbound";
 import { DbJobOsStore } from "./jobos/dbStore";
 import { reconcileStripeCheckoutEvent, StripeWebhookError, verifyStripeWebhook } from "./jobos/stripeWebhook";
@@ -166,6 +165,6 @@ app.post("/api/stripe/webhook", async (req, res) => {
   const PORT = Number(process.env.PORT) || 5000;
   server.listen(PORT, "0.0.0.0", () => {
     log(`serving on port ${PORT}`);
-    startScheduler();
+    // Reminders and review requests require owner approval and durable send tracking.
   });
 })();
