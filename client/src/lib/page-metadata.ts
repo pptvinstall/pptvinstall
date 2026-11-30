@@ -36,6 +36,16 @@ const publicPages: Record<string, { title: string; description: string }> = {
   },
 };
 
+// Real pages that load normally but stay out of search results for now.
+// Move "/deals" into publicPages once owner-approved deals are published,
+// so Google doesn't index an empty page.
+const unlistedPages: Record<string, { title: string; description: string }> = {
+  "/deals": {
+    title: "Atlanta Electronics Deals",
+    description: "Owner-verified TV, mount and home electronics deals around Atlanta, with installation available from Picture Perfect TV Install.",
+  },
+};
+
 const privatePages: Record<string, string> = {
   "/review": "Leave a Review",
   "/confirmation": "Booking Confirmed",
@@ -68,6 +78,18 @@ export function getPageMetadata(path: string, city?: { name: string; county: str
       description: page.description,
       canonical: `${ORIGIN}${pathname}`,
       robots: "index, follow" as const,
+      known: true,
+      sensitive: false,
+    };
+  }
+
+  const unlisted = unlistedPages[pathname];
+  if (unlisted) {
+    return {
+      title: `${unlisted.title} | ${BRAND}`,
+      description: unlisted.description,
+      canonical: null,
+      robots: "noindex, follow" as const,
       known: true,
       sensitive: false,
     };
