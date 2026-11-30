@@ -13,12 +13,14 @@ function formatICSDate(date: Date): string {
 }
 
 export function generateICS(booking: {
+  id: number;
   customerName: string;
   customerEmail: string;
   date: string;
   time: string;
   address: string;
   city: string;
+  state?: string | null;
   zip: string;
   summary: string;
   total: number;
@@ -33,13 +35,13 @@ export function generateICS(booking: {
     "CALSCALE:GREGORIAN",
     "METHOD:REQUEST",
     "BEGIN:VEVENT",
-    `UID:pptvinstall-${booking.date}-${Date.now()}@pptvinstall.com`,
+    `UID:pptvinstall-booking-${booking.id}@pptvinstall.com`,
     `DTSTAMP:${formatICSDate(new Date())}`,
     `DTSTART:${formatICSDate(start)}`,
     `DTEND:${formatICSDate(end)}`,
     "SUMMARY:TV Install - Picture Perfect TV Install",
     `DESCRIPTION:Services: ${booking.summary.replace(/\n/g, "\\n")}\\nEstimated Total: $${booking.total}\\nQuestions? Call 404-702-4748`,
-    `LOCATION:${booking.address}, ${booking.city}, GA ${booking.zip}`,
+    `LOCATION:${booking.address}, ${booking.city}, ${booking.state || "GA"} ${booking.zip}`,
     "ORGANIZER;CN=Picture Perfect TV Install:mailto:pptvinstall@gmail.com",
     `ATTENDEE;CN=${booking.customerName}:mailto:${booking.customerEmail}`,
     "STATUS:CONFIRMED",

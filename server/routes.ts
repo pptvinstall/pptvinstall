@@ -526,6 +526,8 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       }
 
       const ics = generateICS({
+        id,
+        state: booking.state,
         customerName: booking.name,
         customerEmail: booking.email,
         date: booking.preferredDate,

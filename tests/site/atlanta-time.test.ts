@@ -34,7 +34,8 @@ test("date-only arithmetic safely crosses month and year boundaries", () => {
 });
 
 test("generated calendar invites store actual UTC instants for Atlanta bookings", () => {
-  const ics = generateICS({
+  const appointment = {
+    id: 1001,
     customerName: "Test Customer",
     customerEmail: "test@example.invalid",
     date: "2026-07-15",
@@ -44,7 +45,13 @@ test("generated calendar invites store actual UTC instants for Atlanta bookings"
     zip: "30301",
     summary: "TV Mounting",
     total: 100,
-  });
+  };
+  const ics = generateICS(appointment);
+  const uid = (content: string) => content.match(/^UID:.+$/m)?.[0];
+  assert.equal(uid(ics), "UID:pptvinstall-booking-1001@pptvinstall.com");
+  assert.equal(uid(generateICS({ ...appointment, date: "2026-07-16" })), uid(ics));
+  assert.notEqual(uid(generateICS({ ...appointment, id: 1002 })), uid(ics));
+  assert.match(generateICS({ ...appointment, state: "SC" }), /, SC 30301/);
   assert.match(ics, /DTSTART:20260715T213000Z/);
   assert.match(ics, /DTEND:20260715T233000Z/);
 });
