@@ -325,10 +325,10 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
          <div className="space-y-3">
            {notificationQuery.isError ? (
              <div role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">
-               <p><strong>Email tracking isn't turned on yet.</strong> Booking emails still go out as usual. You just can't see whether each one was sent here yet.</p>
+               <p><strong>Email history is unavailable.</strong> Your bookings are saved. Check your inbox before sending another copy.</p>
                <details className="mt-1 text-xs text-slate-500">
                  <summary className="cursor-pointer">Advanced Details</summary>
-                 <p className="mt-1">The booking_notification_deliveries table doesn't exist yet. After a database backup, run scripts/migrate-booking-notifications.sql to turn tracking on.</p>
+                 <p className="mt-1">The email history request failed. Refresh to check again. A connection problem, expired access or missing tracking table can cause this.</p>
                </details>
              </div>
            ) : null}
@@ -339,7 +339,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                  : bookingsUpdatedAt ? "Updated " + new Date(bookingsUpdatedAt).toLocaleTimeString() + " · checks for new bookings every 30 seconds"
                  : "Checking for bookings…"}
              </div>
-             <Button size="sm" variant="outline" disabled={bookingsFetching} onClick={() => void refreshBookings()}>
+             <Button size="sm" variant="outline" disabled={bookingsFetching} onClick={() => { void refreshBookings(); void notificationQuery.refetch(); }}>
                {bookingsFetching ? "Refreshing..." : "Refresh"}
              </Button>
            </div>
