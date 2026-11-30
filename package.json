@@ -15,7 +15,8 @@
     "test:pricing": "tsx --test tests/pricing/*.test.ts",
     "test:jobos": "tsx --test tests/jobos/*.test.ts",
     "test:site": "tsx --test tests/site/*.test.ts",
-    "test": "npm run test:pricing && npm run test:jobos && npm run test:site"
+    "test:booking": "tsx --test tests/booking/*.test.ts",
+    "test": "npm run test:pricing && npm run test:jobos && npm run test:site && npm run test:booking"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1145.0",
@@ -70,6 +71,8 @@
     "express-rate-limit": "^8.3.2",
     "express-session": "^1.18.1",
     "framer-motion": "^12.4.10",
+    "google-auth-library": "^11.3.4",
+    "googleapis": "^190.0.0",
     "input-otp": "^1.2.4",
     "lucide-react": "^0.453.0",
     "memorystore": "^1.6.7",

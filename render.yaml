@@ -17,6 +17,12 @@ services:
         value: pptvinstall@gmail.com
       - key: GMAIL_APP_PASSWORD
         sync: false
+      - key: GOOGLE_CALENDAR_ID
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_KEY
+        sync: false
+      - key: CALENDAR_SYNC_ENABLED
+        value: "false"
       - key: ADMIN_PASSWORD
         sync: false
       - key: DATABASE_URL
