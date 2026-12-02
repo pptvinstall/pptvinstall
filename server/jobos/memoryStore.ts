@@ -220,6 +220,12 @@ export class MemoryJobOsStore implements JobOsStore {
   async listPayments(invoiceId: string) {
     return clone(this.payments.get(invoiceId) ?? []);
   }
+  async listAllInvoices() {
+    return clone(Array.from(this.invoices.values()));
+  }
+  async listAllPayments() {
+    return clone(Array.from(this.payments.values()).flat());
+  }
 
   async upsertActuals(args: Parameters<JobOsStore["upsertActuals"]>[0]) {
     const existing = this.actuals.get(args.jobId);

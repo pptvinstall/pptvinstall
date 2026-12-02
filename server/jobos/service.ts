@@ -57,6 +57,7 @@ import {
 } from "@shared/jobos";
 import { hashObject } from "@shared/pricing/hash";
 import { addDays, assertDocumentSafe, buildEstimateDocument, buildInvoiceDocument, buildReceiptDocument, localDate, type CustomerDocument } from "@shared/jobos/documents";
+import { buildOwnerMoneySummary, type OwnerMoneySummary } from "@shared/jobos/ownerSummary";
 import { MEDIA_HINTS, type JobContact, type InvoiceRecord, type JobRecord, type MediaRecord, type QuoteRecord, type QuoteVersionRecord, type ShadowSampleRecord, type ShadowSampleSummary, type StoredConfig } from "@shared/jobos/types";
 import { buildUnifiedProposal, combineIntakeText, proposalToScope, reviewDecisionsSchema, type ImageAnalysisResult, type ImageObservation, type UnifiedProposal } from "@shared/jobos/unifiedIntake";
 import type { AiScopeIntake } from "@shared/jobos/intake";
@@ -499,6 +500,12 @@ export class JobOsService {
     const result = await this.store.recordPayment(invoiceId, { amountCents: p.amountCents, method: p.method, tipCents: p.tipCents, reference: p.reference ?? null, receivedAt: p.receivedAt ?? this.now().toISOString() });
     if (result.invoice.status === "paid") await this.store.updateJob(inv.jobId, { status: "paid" });
     return { ...result, balanceCents: result.invoice.totalCents - result.invoice.paidCents };
+  }
+
+  /** Owner money view: read-only summary of recorded payments and open invoices. */
+  async ownerMoneySummary(): Promise<OwnerMoneySummary> {
+    const [jobs, invoices, payments] = await Promise.all([this.store.listJobs({ limit: 100_000 }), this.store.listAllInvoices(), this.store.listAllPayments()]);
+    return buildOwnerMoneySummary({ jobs, invoices, payments, now: this.now() });
   }
 
   // ---------------------------------------------------------------- intelligence

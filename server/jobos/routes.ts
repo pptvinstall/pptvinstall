@@ -135,6 +135,8 @@ export function registerJobOsRoutes(app: Express, deps: JobOsRouteDeps) {
   app.post(`${A}/invoices/:id/send`, wrap(async (req, res) => res.json(await service.sendInvoice(idParam(req)))));
   app.post(`${A}/invoices/:id/void`, wrap(async (req, res) => res.json(await service.voidInvoice(idParam(req)))));
   app.post(`${A}/invoices/:id/payments`, wrap(async (req, res) => res.status(201).json(await service.recordPayment(idParam(req), req.body))));
+  // Owner money view (read-only): recorded payments, open invoices and booking ↔ invoice links for receipts.
+  app.get(`${A}/owner-summary`, wrap(async (_req, res) => res.set("Cache-Control", "no-store").json(await service.ownerMoneySummary())));
   app.post(`${A}/invoices/:id/payment-link`, wrap(async (req, res) => res.status(201).json(await service.createHostedPaymentLink(idParam(req)))));
 
   // ---- work templates and taxonomy (owner config; new item types need no code or migration)
