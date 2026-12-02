@@ -92,6 +92,7 @@ test("every admin Job OS endpoint rejects missing and wrong tokens", async () =>
     ["GET", `/api/admin/job-os/quotes/${id}/estimate.pdf`],
     ["GET", `/api/admin/job-os/invoices/${id}/invoice.pdf`],
     ["GET", `/api/admin/job-os/invoices/${id}/receipt.pdf`],
+    ["GET", "/api/admin/job-os/owner-summary"],
   ];
   for (const [method, path] of endpoints) {
     const none = await call(method, path, method === "GET" ? undefined : {}, { "content-type": "application/json" });
@@ -238,6 +239,30 @@ test("documents over HTTP: owner PDFs need the token; customer PDF only for sent
   assert.match(rc.res.headers.get("content-disposition") ?? "", /PPTVInstall-Receipt-\d{4}-\d{4}\.pdf/);
   assert.ok(extractPdfText(rc.buf).includes("PAID IN FULL"));
   assert.equal((await call("GET", `/api/admin/job-os/invoices/00000000-0000-4000-8000-000000000000/invoice.pdf`)).status, 404);
+});
+
+test("owner summary reports recorded payments and booking receipt links without writing anything", async () => {
+  const job = (await call("POST", "/api/admin/job-os/jobs", { title: "Synthetic booking job", bookingId: 424242, source: "booking" })).json;
+  const inv = (await call("POST", `/api/admin/job-os/jobs/${job.id}/invoice`, { lines: [{ description: "Mount TV", qty: 1, unitCents: 25000 }] })).json;
+  const partial = await call("GET", "/api/admin/job-os/owner-summary");
+  assert.equal(partial.status, 200);
+  assert.equal(partial.headers.get("cache-control"), "no-store");
+  assert.equal(partial.json.timeZone, "America/New_York");
+  assert.equal(partial.json.bookings["424242"].invoices[0].status, "draft");
+
+  await call("POST", `/api/admin/job-os/invoices/${inv.id}/payments`, { amountCents: 25000, method: "zelle", tipCents: 500 });
+  const jobsBefore = (await call("GET", "/api/admin/job-os/jobs")).json.length;
+  const res = await call("GET", "/api/admin/job-os/owner-summary");
+  const again = await call("GET", "/api/admin/job-os/owner-summary");
+  assert.equal((await call("GET", "/api/admin/job-os/jobs")).json.length, jobsBefore, "reading the summary creates nothing");
+  assert.deepEqual(res.json.month, again.json.month, "reading twice does not change the totals");
+  const link = res.json.bookings["424242"];
+  assert.equal(link.invoices[0].invoiceId, inv.id);
+  assert.equal(link.invoices[0].status, "paid");
+  assert.ok(res.json.month.collectedCents >= 25000);
+  assert.ok(res.json.month.byMethod.zelle >= 25000);
+  assert.ok(res.json.month.tipsCents >= 500);
+  assert.ok(!/margin|floor|overhead|helper/i.test(JSON.stringify(res.json)), "no internal economics in the summary");
 });
 
 test("invalid ids and bodies return 4xx without leaking internals", async () => {

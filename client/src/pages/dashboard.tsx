@@ -1,6 +1,9 @@
-import { useState, useEffect } from "react";
-import { Phone, MapPin, XCircle, Navigation } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { Phone, MapPin, XCircle, Navigation, Receipt, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { OwnerMoneyPanel, type SummaryState } from "@/components/owner/OwnerMoneyPanel";
+import { receiptActionFor, type BookingInvoiceRef, type OwnerMoneySummary } from "@shared/jobos/ownerSummary";
+import { money } from "@/lib/adminApi";
 
 const SESSION_KEY = "dashboard_auth";
 const TOKEN_KEY = "dashboard_admin_token";
@@ -29,6 +32,20 @@ export default function Dashboard() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(false);
   const [cancelling, setCancelling] = useState<number | null>(null);
+  const [summary, setSummary] = useState<SummaryState>({ kind: "loading" });
+
+  const loadSummary = useCallback(() => {
+    if (!authed) return;
+    setSummary({ kind: "loading" });
+    fetch("/api/admin/job-os/owner-summary", { headers: { "x-admin-token": adminToken } })
+      .then(async r => {
+        if (r.ok) return setSummary({ kind: "ok", data: (await r.json()) as OwnerMoneySummary });
+        if (r.status === 404) return setSummary({ kind: "error", reason: "off" });
+        setSummary({ kind: "error", reason: r.status === 401 ? "auth" : "server" });
+      })
+      .catch(() => setSummary({ kind: "error", reason: "network" }));
+  }, [adminToken, authed]);
+  useEffect(loadSummary, [loadSummary]);
 
   useEffect(() => {
     if (!authed) return;
@@ -123,6 +140,10 @@ export default function Dashboard() {
       </div>
 
       <div className="max-w-2xl mx-auto px-4 pt-6 space-y-4">
+        <OwnerMoneyPanel summary={summary} bookings={bookings} bookingsLoading={loading} onRetry={loadSummary} />
+
+        <h2 className="text-lg font-bold text-slate-900 pt-2">Bookings</h2>
+
         {loading && (
           <p className="text-center text-slate-500 py-12">Loading bookings…</p>
         )}
@@ -132,7 +153,7 @@ export default function Dashboard() {
         )}
 
         {active.map(b => (
-          <BookingCard key={b.id} booking={b} cancelling={cancelling} onCancel={cancelBooking} />
+          <BookingCard key={b.id} booking={b} cancelling={cancelling} onCancel={cancelBooking} summary={summary} adminToken={adminToken} />
         ))}
 
         {cancelled.length > 0 && (
@@ -142,7 +163,7 @@ export default function Dashboard() {
             </summary>
             <div className="space-y-4 mt-3">
               {cancelled.map(b => (
-                <BookingCard key={b.id} booking={b} cancelling={cancelling} onCancel={cancelBooking} />
+                <BookingCard key={b.id} booking={b} cancelling={cancelling} onCancel={cancelBooking} summary={summary} adminToken={adminToken} />
               ))}
             </div>
           </details>
@@ -156,10 +177,14 @@ function BookingCard({
   booking: b,
   cancelling,
   onCancel,
+  summary,
+  adminToken,
 }: {
   booking: Booking;
   cancelling: number | null;
   onCancel: (id: number) => void;
+  summary: SummaryState;
+  adminToken: string;
 }) {
   const address = [b.streetAddress, b.addressLine2, b.city, b.state, b.zipCode]
     .filter(Boolean)
@@ -228,6 +253,110 @@ function BookingCard({
           </Button>
         </div>
       )}
+
+      {!isCancelled && <MakeReceipt bookingId={b.id} summary={summary} adminToken={adminToken} />}
     </div>
   );
 }
+
+/**
+ * Opens the existing Job OS paid receipt for this booking. The server fills it from the booking's
+ * name and address. Read-only: it never records a payment and never sends anything.
+ */
+function MakeReceipt({ bookingId, summary, adminToken }: { bookingId: number; summary: SummaryState; adminToken: string }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [result, setResult] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+
+  async function download(invoice: BookingInvoiceRef) {
+    setBusy(invoice.invoiceId);
+    setResult(null);
+    try {
+      const res = await fetch(`/api/admin/job-os/invoices/${invoice.invoiceId}/receipt.pdf`, { headers: { "x-admin-token": adminToken } });
+      if (!res.ok) {
+        let message = "We couldn't make the receipt. Try again.";
+        try { message = (await res.json())?.message || message; } catch { /* not JSON */ }
+        throw new Error(message);
+      }
+      const filename = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `PPTVInstall-Receipt-${invoice.invoiceNumber}.pdf`;
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setResult({ tone: "ok", text: `Receipt for ${invoice.invoiceNumber} is ready. Nothing was sent to the customer.` });
+    } catch (e) {
+      setResult({ tone: "error", text: e instanceof Error ? e.message : "We couldn't make the receipt. Try again." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (summary.kind === "loading") {
+    return (
+      <Button size="sm" variant="outline" className="w-full h-11 gap-1 border-slate-300" disabled>
+        <Loader2 className="h-4 w-4 animate-spin" /> Make receipt
+      </Button>
+    );
+  }
+  if (summary.kind === "error") {
+    return (
+      <div className="space-y-1">
+        <Button size="sm" variant="outline" className="w-full h-11 gap-1 border-slate-300" disabled>
+          <Receipt className="h-4 w-4" /> Make receipt
+        </Button>
+        <p className="text-xs text-slate-500">Receipts need invoice records, which didn't load. See Money above.</p>
+      </div>
+    );
+  }
+
+  const action = receiptActionFor(summary.data.bookings[String(bookingId)]);
+  const onTap = () => {
+    if (action.kind === "ready") void download(action.invoice);
+    else setOpen(o => !o);
+  };
+
+  return (
+    <div className="space-y-2" data-testid={`make-receipt-${bookingId}`}>
+      <Button size="sm" variant="outline" className="w-full h-11 gap-1 border-slate-300" onClick={onTap} disabled={busy !== null}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Receipt className="h-4 w-4" />} Make receipt
+      </Button>
+
+      {open && action.kind === "choose" && (
+        <div className="rounded-xl bg-slate-50 p-3 space-y-2 text-sm text-slate-700">
+          <p>This booking has more than one paid invoice. Pick one.</p>
+          {action.invoices.map(inv => (
+            <Button key={inv.invoiceId} size="sm" variant="outline" className="w-full h-11" disabled={busy !== null} onClick={() => void download(inv)}>
+              {inv.invoiceNumber} · {money(inv.totalCents)}
+            </Button>
+          ))}
+        </div>
+      )}
+      {open && (action.kind === "not_paid" || action.kind === "no_invoice" || action.kind === "no_job") && (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900 space-y-2">
+          {action.kind === "not_paid" && (
+            <p>
+              <strong>Not paid in full yet.</strong> {action.invoice.invoiceNumber}: {money(action.invoice.paidCents)} of {money(action.invoice.totalCents)} recorded.
+              A receipt only shows money you actually received. Record the payment in Jobs, then tap Make receipt again.
+            </p>
+          )}
+          {action.kind === "no_invoice" && (
+            <p><strong>No invoice yet.</strong> This booking is in Jobs but has no invoice. Make the invoice and record the payment in Jobs first.</p>
+          )}
+          {action.kind === "no_job" && (
+            <p><strong>Not in Jobs yet.</strong> This booking has no invoice or recorded payment, so there is nothing to put on a receipt. Start a job for it in Jobs, invoice it and record the payment.</p>
+          )}
+          <a href="/admin/jobs" className="inline-flex h-11 items-center rounded-lg bg-amber-600 px-4 font-semibold text-white">Open Jobs</a>
+        </div>
+      )}
+      {result && (
+        <p className={`text-sm ${result.tone === "ok" ? "text-green-700" : "text-red-600"}`} role="status">{result.text}</p>
+      )}
+    </div>
+  );
+}
+

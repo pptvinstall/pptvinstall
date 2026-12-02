@@ -99,6 +99,9 @@ export interface JobOsStore {
   /** Atomically records a payment and updates paid_cents/status. Caller has already validated policy. */
   recordPayment(invoiceId: string, payment: NewPayment): Promise<{ invoice: InvoiceRecord; payment: PaymentRecord }>;
   listPayments(invoiceId: string): Promise<PaymentRecord[]>;
+  /** Read-only, for the owner money view. */
+  listAllInvoices(): Promise<InvoiceRecord[]>;
+  listAllPayments(): Promise<PaymentRecord[]>;
 
   // actuals
   upsertActuals(args: { jobId: string; quoteVersionId: string | null; actuals: JobActualsRecord["actuals"]; profitability: JobActualsRecord["profitability"]; configVersion: number | null }): Promise<JobActualsRecord>;

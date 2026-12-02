@@ -394,6 +394,12 @@ export class DbJobOsStore implements JobOsStore {
     const rows = await this.db.select().from(s.payments).where(eq(s.payments.invoiceId, invoiceId)).orderBy(s.payments.createdAt);
     return rows.map(toPayment);
   }
+  async listAllInvoices() {
+    return (await this.db.select().from(s.invoices).orderBy(s.invoices.createdAt)).map(toInvoice);
+  }
+  async listAllPayments() {
+    return (await this.db.select().from(s.payments).orderBy(s.payments.createdAt)).map(toPayment);
+  }
 
   async upsertActuals(args: Parameters<JobOsStore["upsertActuals"]>[0]) {
     const [row] = await this.db
