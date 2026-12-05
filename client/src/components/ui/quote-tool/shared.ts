@@ -39,6 +39,7 @@ export type QuoteSourceMode = QuoteMode | null;
 export type OutletDistanceAnswer = "yes" | "no" | "not_sure" | null;
 
 export type PendingQuoteStorage = {
+  zipCode?: string;
   total: number;
   summary: string;
   groups: QuoteGroup[];
