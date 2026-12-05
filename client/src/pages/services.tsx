@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Check, Flame, Settings, Shield, Star, Tv, Video, Wrench, XCircle, Zap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { servicePages } from "@/data/service-pages";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
@@ -113,6 +114,13 @@ export default function Services() {
             <p className="text-sm text-slate-400">
               Need help fast? <a href="tel:14047024748" className="font-semibold text-white hover:underline">Call 404-702-4748</a> for Metro Atlanta TV installation support.
             </p>
+            <nav aria-label="Service details" className="flex flex-wrap justify-center gap-2 pt-2">
+              {servicePages.map((service) => (
+                <Link key={service.slug} href={`/services/${service.slug}`} className="rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-white hover:border-blue-400 hover:text-blue-200">
+                  {service.name}
+                </Link>
+              ))}
+            </nav>
           </motion.div>
         </div>
       </section>

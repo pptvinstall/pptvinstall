@@ -48,6 +48,11 @@ const CityPageComponent = lazy(() =>
 );
 import { getCityBySlug } from "@/data/city-pages";
 
+// Service landing pages (also used as ad landing pages)
+const ServicePageComponent = lazy(() => import("@/pages/service/ServicePage"));
+import { getServiceBySlug } from "@/data/service-pages";
+const PrivacyPage = lazy(() => import("@/pages/privacy"));
+
 function PageLoader() {
   return (
     <div role="status" className="flex min-h-[50vh] items-center justify-center">
@@ -74,6 +79,14 @@ function Router() {
         {/* Public Pages */}
         <Route path="/" component={Home} />
         <Route path="/services" component={Services} />
+        <Route path="/services/:slug">
+          {(params) => {
+            const service = getServiceBySlug(params.slug ?? "");
+            if (!service) return <NotFoundPage />;
+            return <ServicePageComponent service={service} />;
+          }}
+        </Route>
+        <Route path="/privacy" component={PrivacyPage} />
         <Route path="/gallery" component={Gallery} />
         <Route path="/partners" component={Partners} />
         <Route path="/contact" component={Contact} />

@@ -1,3 +1,6 @@
+import { cityPages } from "../data/city-pages";
+import { getServiceBySlug, servicePages } from "../data/service-pages";
+
 const BRAND = "Picture Perfect TV Install";
 const ORIGIN = "https://pptvinstall.com";
 
@@ -34,6 +37,10 @@ const publicPages: Record<string, { title: string; description: string }> = {
     title: "Installation Partners & Referrals Atlanta",
     description: "Connect with Picture Perfect TV Install for TV mounting partnerships and referrals across Metro Atlanta.",
   },
+  "/privacy": {
+    title: "Privacy",
+    description: "How Picture Perfect TV Install uses the details you share for quotes, bookings and texts, and how site analytics and ads measurement work.",
+  },
 };
 
 // Real pages that load normally but stay out of search results for now.
@@ -67,7 +74,12 @@ export function normalizePagePath(path: string) {
 
 export function getPageMetadata(path: string, city?: { name: string; county: string; slug: string }) {
   const pathname = normalizePagePath(path);
-  const page = publicPages[pathname] ?? (city ? {
+  const serviceMatch = pathname.match(/^\/services\/([a-z0-9-]+)$/);
+  const service = serviceMatch ? getServiceBySlug(serviceMatch[1]) : undefined;
+  const page = publicPages[pathname] ?? (service ? {
+    title: service.title,
+    description: service.description,
+  } : null) ?? (city ? {
     title: `TV Mounting in ${city.name}, GA`,
     description: `Professional TV mounting and selective smart-home installation in ${city.name}, ${city.county}. Evening and weekend appointments. Starting at $100 with your mount.`,
   } : null);
@@ -116,4 +128,13 @@ export function getPageMetadata(path: string, city?: { name: string; county: str
     known: false,
     sensitive: false,
   };
+}
+
+/** Every page Google should index. The sitemap test checks sitemap.xml against this list. */
+export function listIndexablePaths() {
+  return [
+    ...Object.keys(publicPages),
+    ...servicePages.map((service) => `/services/${service.slug}`),
+    ...cityPages.map((city) => `/areas/${city.slug}`),
+  ];
 }

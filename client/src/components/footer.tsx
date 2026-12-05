@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { servicePages } from "@/data/service-pages";
 import { Facebook, Instagram, Mail, MessageSquare, Phone } from "lucide-react";
 
 import { Logo } from "@/components/logo";
@@ -30,7 +31,7 @@ export default function Footer() {
   return (
     <footer className="border-t border-slate-800 bg-slate-900 pb-28 pt-12 text-slate-300 md:pb-12">
       <div className="container mx-auto px-4">
-        <div className="grid gap-10 md:grid-cols-3">
+        <div className="grid gap-10 md:grid-cols-4">
           <div className="space-y-4">
             <Logo variant="light" />
             <p className="text-sm leading-6 text-slate-400">
@@ -52,6 +53,17 @@ export default function Footer() {
               <li><Link href="/partners" className="hover:text-blue-400">Partners & Referrals</Link></li>
               <li><Link href="/faq" className="hover:text-blue-400">FAQ</Link></li>
               <li><Link href="/contact" className="hover:text-blue-400">Contact</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-white">Services</h4>
+            <ul className="space-y-3 text-sm">
+              {servicePages.map((service) => (
+                <li key={service.slug}>
+                  <Link href={`/services/${service.slug}`} className="hover:text-blue-400">{service.name}</Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -99,6 +111,8 @@ export default function Footer() {
 
         <div className="mt-10 border-t border-slate-800 pt-6 text-center text-sm text-slate-500">
           © {new Date().getFullYear()} Picture Perfect TV Install. All rights reserved.
+          {" · "}
+          <Link href="/privacy" className="hover:text-blue-400">Privacy</Link>
         </div>
       </div>
     </footer>

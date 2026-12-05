@@ -6,19 +6,22 @@ import { pricingData } from "@/data/pricing-data";
 import { type CityPageData } from "@/data/city-pages";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import JsonLd from "@/components/json-ld";
+import { GOOGLE_REVIEWS_URL } from "@/lib/business";
+import { faqJsonLd, serviceJsonLd } from "@/lib/structured-data";
 
 const PHONE = siteConfig.businessInfo.phone;
 const TEL_HREF = `tel:${PHONE.replace(/\D/g, "")}`;
 
 const SERVICES = [
-  { icon: Tv, label: "TV Mounting", price: `from ${pricingData.tvMounting.standard.price}` },
-  { icon: Plug, label: "Outlet Behind TV", price: `${pricingData.wireConcealment.standard.price}` },
-  { icon: Camera, label: "Security Cameras", price: "Custom quote" },
-  { icon: Bell, label: "Smart Doorbell", price: "Custom quote" },
+  { icon: Tv, label: "TV Mounting", price: `from $${pricingData.tvMounting.standard.price}`, href: "/services/tv-mounting" },
+  { icon: Plug, label: "Outlet Behind TV", price: `$${pricingData.wireConcealment.standard.price}`, href: "/services/outlet-behind-tv" },
+  { icon: Camera, label: "Security Cameras", price: "Custom quote", href: "/services/smart-home-installation" },
+  { icon: Bell, label: "Smart Doorbell", price: "Custom quote", href: "/services/smart-home-installation" },
   { icon: Speaker, label: "Soundbar Setup", price: "Custom quote" },
   { icon: Wrench, label: "AV Troubleshooting", price: "Custom quote" },
   { icon: Smartphone, label: "Device Setup", price: "Custom quote" },
-  { icon: Trash2, label: "TV Removal", price: `${pricingData.otherServices.tvUnmounting.price} each` },
+  { icon: Trash2, label: "TV Removal", price: `$${pricingData.otherServices.tvUnmounting.price} each`, href: "/services/tv-dismount-remount" },
 ];
 
 const TRUST_POINTS = [
@@ -32,56 +35,20 @@ const TRUST_POINTS = [
 type Props = { city: CityPageData };
 
 export default function CityPage({ city }: Props) {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    name: "Picture Perfect TV Install",
-    description: `Professional TV mounting and smart home installation in ${city.name}, GA`,
-    telephone: PHONE,
-    email: siteConfig.businessInfo.email,
-    url: `https://pptvinstall.com/areas/${city.slug}`,
-    areaServed: {
-      "@type": "City",
-      name: city.name,
-      containedInPlace: {
-        "@type": "AdministrativeArea",
-        name: city.county,
-      },
-    },
-    openingHoursSpecification: [
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        opens: "17:30",
-        closes: "19:00",
-      },
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: ["Saturday", "Sunday"],
-        opens: "11:00",
-        closes: "19:00",
-      },
-    ],
-    priceRange: "$$",
-    hasOfferCatalog: {
-      "@type": "OfferCatalog",
-      name: "TV Mounting & Smart Home Services",
-      itemListElement: SERVICES.map((service) => ({
-        "@type": "Offer",
-        itemOffered: {
-          "@type": "Service",
-          name: service.label,
-        },
-      })),
-    },
-  };
+  const path = `/areas/${city.slug}`;
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      <JsonLd
+        data={serviceJsonLd({
+          name: `TV Mounting in ${city.name}, GA`,
+          description: `Professional TV mounting and smart home installation in ${city.name}, GA`,
+          path,
+          startingPrice: pricingData.tvMounting.standard.price,
+          areaServed: { name: city.name, county: city.county },
+        })}
       />
+      <JsonLd data={faqJsonLd(city.faq)} />
 
       <div className="min-h-screen bg-white">
         <section className="bg-slate-900 px-6 py-16 text-white md:px-8 md:py-24">
@@ -127,15 +94,22 @@ export default function CityPage({ city }: Props) {
             <h2 className="text-2xl font-extrabold text-slate-900">Services in {city.name}</h2>
             <p className="mt-2 text-slate-500">Same pricing as our full service area — no {city.name} surcharge on listed services.</p>
             <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {SERVICES.map(({ icon: Icon, label, price }) => (
-                <Card key={label} className="rounded-[20px] border-slate-200 shadow-sm">
-                  <CardContent className="p-5">
-                    <Icon className="h-6 w-6 text-blue-600" />
-                    <p className="mt-3 font-bold text-slate-900">{label}</p>
-                    <p className="mt-1 text-sm text-slate-500">{price}</p>
-                  </CardContent>
-                </Card>
-              ))}
+              {SERVICES.map(({ icon: Icon, label, price, href }) => {
+                const card = (
+                  <Card className="h-full rounded-[20px] border-slate-200 shadow-sm">
+                    <CardContent className="p-5">
+                      <Icon className="h-6 w-6 text-blue-600" />
+                      <p className="mt-3 font-bold text-slate-900">{label}</p>
+                      <p className="mt-1 text-sm text-slate-500">{price}</p>
+                    </CardContent>
+                  </Card>
+                );
+                return href ? (
+                  <Link key={label} href={href} className="block hover:opacity-90">{card}</Link>
+                ) : (
+                  <div key={label}>{card}</div>
+                );
+              })}
             </div>
             <div className="mt-8 text-center">
               <Link href="/services">
@@ -168,9 +142,11 @@ export default function CityPage({ city }: Props) {
                   ))}
                 </div>
                 <blockquote className="mt-4 text-base leading-7 text-slate-700">
-                  "Fast, professional, and extremely clean work. Had two TVs mounted and wires hidden in under 2 hours. Will absolutely use again."
+                  "Justin walked me through all the TV mounting options he offered and explained each one. He mounted two TVs for me at a good price for the high quality work that was done."
                 </blockquote>
-                <p className="mt-4 text-sm font-semibold text-slate-900">— Verified Google Review, Metro Atlanta</p>
+                <p className="mt-4 text-sm font-semibold text-slate-900">
+                  Josh B, <a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-blue-700">Google review</a>
+                </p>
               </div>
             </div>
           </div>
