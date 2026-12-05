@@ -32,7 +32,6 @@ type Props = {
   setDate: (date?: Date) => void;
   setHeldSlot: (time: string) => void;
   setSlotConflict: (value: string) => void;
-  setSuggestedSlots: (slots: string[]) => void;
   onBackToEntry: () => void;
   onFindNextASAP: () => void;
   onContinue: () => void;
@@ -60,7 +59,6 @@ export default function BookingDateTimeStep({
   setDate,
   setHeldSlot,
   setSlotConflict,
-  setSuggestedSlots,
   onBackToEntry,
   onFindNextASAP,
   onContinue,
@@ -78,14 +76,14 @@ export default function BookingDateTimeStep({
         {!isQuoteFlow && roughEstimate ? <Badge className="border border-slate-200 bg-white px-3 py-1 text-slate-700"><Sparkles className="mr-2 h-3.5 w-3.5" />Rough estimate: ${roughEstimate.low}–${roughEstimate.high}</Badge> : null}
       </div>
 
-      {slotConflict ? <Alert className="border-amber-200 bg-amber-50 text-amber-900"><CalendarDays className="h-4 w-4" /><AlertTitle>Slot update</AlertTitle><AlertDescription><p>{slotConflict}</p>{suggestedSlots.length > 0 ? <div className="mt-3 flex flex-wrap gap-2">{suggestedSlots.map((slot) => <Button key={slot} type="button" variant="outline" className="h-10 rounded-xl border-amber-300 bg-white text-amber-900 hover:bg-amber-100" onClick={() => { setTime(slot); setHeldSlot(slot); setSlotConflict(""); }}>{slot}</Button>)}</div> : null}</AlertDescription></Alert> : null}
+      {slotConflict ? <Alert className="border-amber-200 bg-amber-50 text-amber-900"><CalendarDays className="h-4 w-4" /><AlertTitle>Choose another time</AlertTitle><AlertDescription>{slotConflict}</AlertDescription></Alert> : null}
 
       <div className="grid gap-6 lg:grid-cols-[360px,1fr]">
         <Card className="rounded-[28px] p-4 shadow-sm">
           <Calendar
             mode="single"
             selected={date}
-            onSelect={(value) => { setDate(value); setTime(""); setHeldSlot(""); setSlotConflict(""); setSuggestedSlots([]); }}
+            onSelect={(value) => { setDate(value); setTime(""); setHeldSlot(""); setSlotConflict(""); }}
             disabled={(value) => isBefore(startOfDay(value), startOfDay(new Date())) || value.toDateString() === new Date().toDateString() && getAllSlots(value).length === 0}
             modifiers={{ unavailableToday: (value) => value.toDateString() === new Date().toDateString() && getAllSlots(value).length === 0 }}
             modifiersClassNames={{ unavailableToday: "opacity-40 line-through" }}
@@ -105,7 +103,7 @@ export default function BookingDateTimeStep({
               ) : <p role="status" className="text-sm text-slate-600">Checking available times…</p>}
             </div>
           ) : null}
-          {date && availabilityReady ? availableSlots.length > 0 ? <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">{getAllSlots(date).map((slot) => { const unavailable = !availableSlots.includes(slot); const selected = time === slot; const suggested = suggestedSlots.includes(slot); return <Button key={slot} type="button" variant={selected ? "default" : "outline"} disabled={unavailable} onClick={() => { setTime(slot); setHeldSlot(slot); setSlotConflict(""); setSuggestedSlots([]); }} className={cn("h-12 rounded-2xl", unavailable && "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through hover:bg-slate-100", selected && "bg-blue-600 text-white hover:bg-blue-600", suggested && !unavailable && !selected && "border-amber-300 bg-amber-50 text-amber-900")}>{selected ? <Check className="mr-2 h-4 w-4" /> : null}{slot}</Button>; })}</div> : <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">No available slots for this day.</div> : null}
+          {date && availabilityReady ? availableSlots.length > 0 ? <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">{getAllSlots(date).map((slot) => { const unavailable = !availableSlots.includes(slot); const selected = time === slot; const suggested = suggestedSlots.includes(slot); return <Button key={slot} type="button" variant={selected ? "default" : "outline"} disabled={unavailable} onClick={() => { setTime(slot); setHeldSlot(slot); setSlotConflict(""); }} className={cn("h-12 rounded-2xl", unavailable && "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through hover:bg-slate-100", selected && "bg-blue-600 text-white hover:bg-blue-600", suggested && !unavailable && !selected && "border-amber-300 bg-amber-50 text-amber-900")}>{selected ? <Check className="mr-2 h-4 w-4" /> : null}{slot}</Button>; })}</div> : <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">No available slots for this day.</div> : null}
           {time && availabilityReady ? <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900"><div className="flex items-center justify-between gap-3"><span>Selected time (confirmed on submission)</span><span className="font-semibold">{time}</span></div></div> : null}
           {earliestAvailable && date ? <p className="mt-4 text-sm text-slate-500">Earliest available for this day: <span className="font-semibold text-slate-900">{earliestAvailable}</span></p> : null}
           <div className="mt-8 flex justify-end"><Button className="h-12 rounded-2xl bg-blue-600 px-6 font-bold text-white hover:bg-blue-500" disabled={!date || !time || heldSlot !== time || !availabilityReady || !availableSlots.includes(time)} onClick={onContinue}>Continue</Button></div>
