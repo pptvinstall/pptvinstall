@@ -6,19 +6,20 @@ import { pricingData } from "@/data/pricing-data";
 import { type CityPageData } from "@/data/city-pages";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { GOOGLE_REVIEWS_URL } from "@/lib/business";
 
 const PHONE = siteConfig.businessInfo.phone;
 const TEL_HREF = `tel:${PHONE.replace(/\D/g, "")}`;
 
 const SERVICES = [
-  { icon: Tv, label: "TV Mounting", price: `from ${pricingData.tvMounting.standard.price}` },
-  { icon: Plug, label: "Outlet Behind TV", price: `${pricingData.wireConcealment.standard.price}` },
+  { icon: Tv, label: "TV Mounting", price: `from $${pricingData.tvMounting.standard.price}` },
+  { icon: Plug, label: "Outlet Behind TV", price: `$${pricingData.wireConcealment.standard.price}` },
   { icon: Camera, label: "Security Cameras", price: "Custom quote" },
   { icon: Bell, label: "Smart Doorbell", price: "Custom quote" },
   { icon: Speaker, label: "Soundbar Setup", price: "Custom quote" },
   { icon: Wrench, label: "AV Troubleshooting", price: "Custom quote" },
   { icon: Smartphone, label: "Device Setup", price: "Custom quote" },
-  { icon: Trash2, label: "TV Removal", price: `${pricingData.otherServices.tvUnmounting.price} each` },
+  { icon: Trash2, label: "TV Removal", price: `$${pricingData.otherServices.tvUnmounting.price} each` },
 ];
 
 const TRUST_POINTS = [
@@ -168,9 +169,11 @@ export default function CityPage({ city }: Props) {
                   ))}
                 </div>
                 <blockquote className="mt-4 text-base leading-7 text-slate-700">
-                  "Fast, professional, and extremely clean work. Had two TVs mounted and wires hidden in under 2 hours. Will absolutely use again."
+                  "Justin walked me through all the TV mounting options he offered and explained each one. He mounted two TVs for me at a good price for the high quality work that was done."
                 </blockquote>
-                <p className="mt-4 text-sm font-semibold text-slate-900">— Verified Google Review, Metro Atlanta</p>
+                <p className="mt-4 text-sm font-semibold text-slate-900">
+                  Josh B, <a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-blue-700">Google review</a>
+                </p>
               </div>
             </div>
           </div>

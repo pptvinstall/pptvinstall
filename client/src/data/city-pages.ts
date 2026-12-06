@@ -231,7 +231,7 @@ export const cityPages: CityPageData[] = [
       {
         question: "How do I book in Sandy Springs?",
         answer:
-          "Book online 24/7 — pick your date and time, we hold the slot. You can also call 404-702-4748 for immediate scheduling.",
+          "Book online any time: pick an open date and time and we hold the slot. You can also call or text 404-702-4748.",
       },
     ],
   },
