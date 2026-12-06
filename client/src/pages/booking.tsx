@@ -46,7 +46,6 @@ export default function Booking() {
   const [availabilityDate, setAvailabilityDate] = useState("");
   const [availabilityError, setAvailabilityError] = useState("");
   const [availabilityAttempt, setAvailabilityAttempt] = useState(0);
-  const [suggestedSlots, setSuggestedSlots] = useState<string[]>([]);
   const [slotConflict, setSlotConflict] = useState("");
   const [sameDayMessage, setSameDayMessage] = useState("");
   const [sameDayJump, setSameDayJump] = useState<Date | null>(null);
@@ -131,6 +130,7 @@ export default function Booking() {
   const availabilityReady = Boolean(date && availabilityDate === format(date, "yyyy-MM-dd"));
   const availableSlots = useMemo(() => (date && availabilityReady ? getAvailableSlots(date, takenSlots) : []), [date, takenSlots, availabilityReady]);
   const earliestAvailable = availableSlots[0] ?? "";
+  const suggestedSlots = slotConflict ? availableSlots.slice(0, 3) : [];
   const reviewItems = useMemo(() => buildReviewItems(pendingQuote, entryMode, quickDetails), [entryMode, pendingQuote, quickDetails]);
 
   async function findNextASAP() {
@@ -144,7 +144,6 @@ export default function Booking() {
       setTime(next.time);
       setHeldSlot(next.time);
       setSlotConflict("");
-      setSuggestedSlots([]);
       trackEvent("booking_earliest_slot_selected", { date: next.date, time: next.time });
       toast({ title: "Earliest available selected", description: `${format(nextDate, "MMM d")} at ${next.time}` });
     } catch {
@@ -229,13 +228,14 @@ export default function Booking() {
       });
 
       if (response.status === 409) {
-        const refreshed = await fetchTakenSlots(format(date, "yyyy-MM-dd"));
+        // The slot was rejected. Return to the calendar even if the refresh fails.
         setTime("");
         setHeldSlot("");
-        setTakenSlots(refreshed);
-        setSlotConflict("Someone just grabbed that slot! Here are the next available times:");
-        setSuggestedSlots(getAvailableSlots(date, refreshed).slice(0, 3));
+        setTakenSlots([]);
+        setAvailabilityDate("");
+        setSlotConflict("That time was just taken. Pick another time. Your details are still here.");
         setStep(1);
+        setAvailabilityAttempt((current) => current + 1);
         setIsSubmitting(false);
         return;
       }
@@ -373,7 +373,6 @@ export default function Booking() {
               setDate={setDate}
               setHeldSlot={setHeldSlot}
               setSlotConflict={setSlotConflict}
-              setSuggestedSlots={setSuggestedSlots}
               onBackToEntry={() => { setStep(1); setEntryMode(null); setDirectConfigured(false); }}
               onFindNextASAP={findNextASAP}
               onContinue={() => setStep(2)}

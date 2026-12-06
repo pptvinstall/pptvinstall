@@ -42,8 +42,11 @@ function applyDocumentMetadata(html: string, pathname: string) {
   return { html: out, metadata };
 }
 
+export const MEDIA_CACHE_CONTROL = "public, max-age=604800, stale-while-revalidate=86400";
+
 // Only Vite's content-addressed build output can safely live in caches for a year.
-// HTML, service workers, manifests and named images must revalidate after deploys.
+// HTML, service workers and manifests must revalidate after deploys. Named photos and
+// videos get a one-week cache: to change one right away, save it under a new file name.
 export function serveStaticFrom(app: Express, distPath: string) {
   if (!fs.existsSync(distPath)) {
     throw new Error(`Could not find the build directory: ${distPath}, make sure to build the client first`);
@@ -57,7 +60,12 @@ export function serveStaticFrom(app: Express, distPath: string) {
     setHeaders(res, filePath) {
       const relative = path.relative(distPath, filePath).split(path.sep).join("/");
       const immutable = /^assets\/.*-[A-Za-z0-9_-]{8,}\.[^/]+$/.test(relative);
-      res.setHeader("Cache-Control", immutable ? "public, max-age=31536000, immutable" : "no-cache");
+      // Photos, videos and icons rarely change, so phones may reuse them for a week
+      // (and keep showing the old copy for one more day while checking for a new one).
+      const media = /\.(jpe?g|png|webp|avif|gif|mp4|webm|ico)$/i.test(relative);
+      res.setHeader("Cache-Control", immutable
+        ? "public, max-age=31536000, immutable"
+        : media ? MEDIA_CACHE_CONTROL : "no-cache");
       res.setHeader("X-Content-Type-Options", "nosniff");
     },
   }));

@@ -18,6 +18,8 @@ before(async () => {
     writeFile(path.join(directory, "sw.js"), "// worker"),
     writeFile(path.join(directory, "assets", "index-AbCd1234.js"), "// hashed bundle"),
     writeFile(path.join(directory, "logo.svg"), "<svg />"),
+    writeFile(path.join(directory, "photo.jpg"), "jpg"),
+    writeFile(path.join(directory, "clip.mp4"), "mp4"),
   ]);
   const app = express();
   serveStaticFrom(app, directory);
@@ -45,6 +47,13 @@ test("hashed build assets stay immutable", async () => {
   const response = await fetch(base + "/assets/index-AbCd1234.js");
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "public, max-age=31536000, immutable");
+});
+test("named photos and videos are cached for a week, not revalidated on every visit", async () => {
+  for (const route of ["/photo.jpg", "/clip.mp4"]) {
+    const response = await fetch(base + route);
+    assert.equal(response.status, 200, route);
+    assert.equal(response.headers.get("cache-control"), "public, max-age=604800, stale-while-revalidate=86400", route);
+  }
 });
 test("missing chunks, images and APIs return 404 instead of the app shell", async () => {
   for (const route of ["/assets/deleted-AbCd1234.js", "/missing.png", "/api/missing"]) {

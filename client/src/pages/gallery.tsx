@@ -12,7 +12,7 @@ const myWorkVideos = [
   { src: "/images/my-work/0189370cd70614bd15ca787fed8728895cf3c5d8b9.mp4", title: "Full Motion Mount" },
   { src: "/images/my-work/0189ce9b19ce2b7c50f033ac4044d3b8688d42200f.mp4", title: "Living Room Setup" },
   { src: "/images/my-work/01e02640c912c5bbb32b1da8f4f50c4f6fdf520543.mp4", title: "Bedroom Install" },
-  { src: "/images/my-work/01e67cbd984dcac84209cbdee398fab01163b06861.mp4", title: "Same-Day Service" },
+  { src: "/images/my-work/01e67cbd984dcac84209cbdee398fab01163b06861.mp4", title: "Quick Install" },
   { src: "/images/my-work/01ea6e0c15e254ff9f933658155bf812acd816499c.mp4", title: "Drywall Mount" },
   { src: "/images/my-work/01ea7ace5a6a1bbbab72da78289fbfd19d755aed6c.mp4", title: "Smart TV Setup" },
 ];
@@ -26,7 +26,7 @@ const galleryPhotos = [
   { src: "/images/my-work/012c6de9f469e9284c70d5f1e53da3ae028beef697.jpg", alt: "Samsung smart TV mounted on clean white drywall with device setup complete" },
   { src: "/images/my-work/01cec680c2043765652aa72010b029f1ddb8ec0bfd.jpg", alt: "Large TV mounted in a commercial event space with hardwood floors" },
   { src: "/images/my-work/01e2b6c32c7332df6f62634cb8efd67b2a39a385b7.jpg", alt: "Oversized TV freshly mounted in a living room with Amazon Fire TV set up and ready to go" },
-  { src: "/images/my-work/01f7bc4b85c5cf3bad683fa4b34740c5c280218cfa.jpg", alt: "Brand new Roku TV mounted on a sage green bedroom wall — fresh out of the box and mounted same day" },
+  { src: "/images/my-work/01f7bc4b85c5cf3bad683fa4b34740c5c280218cfa.jpg", alt: "Brand new Roku TV mounted on a sage green bedroom wall — fresh out of the box and mounted" },
 ];
 
 export default function Gallery() {
@@ -67,9 +67,10 @@ export default function Gallery() {
               <div key={idx} className="bg-slate-900 rounded-xl overflow-hidden shadow-lg">
                 <video
                   src={video.src}
+                  poster={video.src.replace(/\.mp4$/, "-poster.jpg")}
                   controls
                   playsInline
-                  preload="metadata"
+                  preload="none"
                   className="w-full aspect-[9/16] object-cover"
                   aria-label={video.title}
                 />

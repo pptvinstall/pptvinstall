@@ -72,6 +72,7 @@ export default function QuoteResults() {
     seasonalTheme,
     setError,
     handleReviewApproval,
+    handleScheduleNow,
     handleEditQuote,
     step,
     priceSource,
@@ -288,13 +289,24 @@ export default function QuoteResults() {
         <Button
           className="h-14 rounded-2xl bg-blue-600 text-base font-bold text-white hover:bg-blue-500 disabled:opacity-60"
           disabled={describeOutletFollowUpNeeded && !describeOutletAnswer}
-          onClick={handleReviewApproval}
+          onClick={displayState === "firm" ? handleScheduleNow : handleReviewApproval}
         >
-          {displayState === "review-only" ? "Send for Review" : displayState === "partial" ? "Continue — Review Pending" : "Looks Good"} <ArrowRight className="h-4 w-4" />
+          {displayState === "review-only" ? "Send for Review" : displayState === "partial" ? "Continue — Review Pending" : "Choose a time"} <ArrowRight className="h-4 w-4" />
         </Button>
         <Button type="button" variant="outline" className="h-14 rounded-2xl" onClick={handleEditQuote}>
           Edit Quote
         </Button>
+        {displayState === "firm" ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-12 rounded-2xl md:col-span-2"
+            disabled={describeOutletFollowUpNeeded && !describeOutletAnswer}
+            onClick={handleReviewApproval}
+          >
+            Send me this quote or request a follow-up
+          </Button>
+        ) : null}
       </div>
     </motion.div>
   );

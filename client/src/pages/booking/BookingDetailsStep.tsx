@@ -26,35 +26,40 @@ export default function BookingDetailsStep({ details, errors, setDetails, onBack
           <p className="text-slate-500">We use this to confirm your appointment and know where to go.</p>
         </div>
         <div className="mt-8 grid gap-4 md:grid-cols-2">
-          {[{ key: "firstName", label: "First name" }, { key: "lastName", label: "Last name" }, { key: "phone", label: "Phone number" }, { key: "email", label: "Email" }].map((field) => (
+          {([
+            { key: "firstName", label: "First name", type: "text", autoComplete: "given-name" },
+            { key: "lastName", label: "Last name", type: "text", autoComplete: "family-name" },
+            { key: "phone", label: "Phone number", type: "tel", autoComplete: "tel" },
+            { key: "email", label: "Email", type: "email", autoComplete: "email" },
+          ] as const).map((field) => (
             <div key={field.key} className="space-y-2">
-              <Label>{field.label}</Label>
-              <Input value={details[field.key as keyof Details] as string} onChange={(event) => setDetails((current) => ({ ...current, [field.key]: event.target.value }))} className="h-12 rounded-xl" />
-              {errors[field.key as keyof Details] ? <p className="text-sm text-red-600">{errors[field.key as keyof Details]}</p> : null}
+              <Label htmlFor={`booking-${field.key}`}>{field.label}</Label>
+              <Input id={`booking-${field.key}`} name={field.key} type={field.type} autoComplete={field.autoComplete} value={details[field.key]} onChange={(event) => setDetails((current) => ({ ...current, [field.key]: event.target.value }))} aria-invalid={Boolean(errors[field.key])} aria-describedby={errors[field.key] ? `booking-${field.key}-error` : undefined} className="h-12 rounded-xl" />
+              {errors[field.key] ? <p id={`booking-${field.key}-error`} className="text-sm text-red-600">{errors[field.key]}</p> : null}
             </div>
           ))}
           <div className="space-y-2 md:col-span-2">
-            <Label>Service address street</Label>
-            <Input value={details.streetAddress} onChange={(event) => setDetails((current) => ({ ...current, streetAddress: event.target.value }))} className="h-12 rounded-xl" />
-            {errors.streetAddress ? <p className="text-sm text-red-600">{errors.streetAddress}</p> : null}
+            <Label htmlFor="booking-streetAddress">Street address</Label>
+            <Input id="booking-streetAddress" name="streetAddress" autoComplete="street-address" aria-invalid={Boolean(errors.streetAddress)} aria-describedby={errors.streetAddress ? "booking-streetAddress-error" : undefined} value={details.streetAddress} onChange={(event) => setDetails((current) => ({ ...current, streetAddress: event.target.value }))} className="h-12 rounded-xl" />
+            {errors.streetAddress ? <p id="booking-streetAddress-error" className="text-sm text-red-600">{errors.streetAddress}</p> : null}
           </div>
           <div className="space-y-2">
-            <Label>City</Label>
-            <Input value={details.city} onChange={(event) => setDetails((current) => ({ ...current, city: event.target.value }))} className="h-12 rounded-xl" />
-            {errors.city ? <p className="text-sm text-red-600">{errors.city}</p> : null}
+            <Label htmlFor="booking-city">City</Label>
+            <Input id="booking-city" name="city" autoComplete="address-level2" aria-invalid={Boolean(errors.city)} aria-describedby={errors.city ? "booking-city-error" : undefined} value={details.city} onChange={(event) => setDetails((current) => ({ ...current, city: event.target.value }))} className="h-12 rounded-xl" />
+            {errors.city ? <p id="booking-city-error" className="text-sm text-red-600">{errors.city}</p> : null}
           </div>
           <div className="space-y-2">
-            <Label>Zip code</Label>
-            <Input value={details.zipCode} maxLength={5} inputMode="numeric" onChange={(event) => setDetails((current) => ({ ...current, zipCode: event.target.value.replace(/\D/g, "").slice(0, 5) }))} className="h-12 rounded-xl" />
-            {errors.zipCode ? <p className="text-sm text-red-600">{errors.zipCode}</p> : null}
+            <Label htmlFor="booking-zipCode">ZIP code</Label>
+            <Input id="booking-zipCode" name="zipCode" autoComplete="postal-code" aria-invalid={Boolean(errors.zipCode)} aria-describedby={errors.zipCode ? "booking-zipCode-error" : undefined} value={details.zipCode} maxLength={5} inputMode="numeric" onChange={(event) => setDetails((current) => ({ ...current, zipCode: event.target.value.replace(/\D/g, "").slice(0, 5) }))} className="h-12 rounded-xl" />
+            {errors.zipCode ? <p id="booking-zipCode-error" className="text-sm text-red-600">{errors.zipCode}</p> : null}
           </div>
           <div className="space-y-2 md:col-span-2">
-            <Label>Special instructions / notes</Label>
-            <Textarea value={details.notes} onChange={(event) => setDetails((current) => ({ ...current, notes: event.target.value }))} placeholder="Parking info, floor number, gate code, TV already unboxed, etc." className="min-h-[140px] rounded-2xl" />
+            <Label htmlFor="booking-notes">Special instructions / notes</Label>
+            <Textarea id="booking-notes" name="notes" value={details.notes} onChange={(event) => setDetails((current) => ({ ...current, notes: event.target.value }))} placeholder="Parking info, floor number, gate code, TV already unboxed, etc." className="min-h-[140px] rounded-2xl" />
           </div>
           <div className="space-y-2 md:col-span-2">
-            <Label>Birthday</Label>
-            <Input type="date" value={details.birthday} onChange={(event) => setDetails((current) => ({ ...current, birthday: event.target.value }))} className="h-12 rounded-xl" />
+            <Label htmlFor="booking-birthday">Birthday</Label>
+            <Input id="booking-birthday" name="birthday" type="date" value={details.birthday} onChange={(event) => setDetails((current) => ({ ...current, birthday: event.target.value }))} className="h-12 rounded-xl" />
             <p className="text-sm text-slate-500">Optional — used only for birthday offers if you opt in.</p>
           </div>
           <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">

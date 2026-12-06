@@ -612,6 +612,7 @@ export function useQuoteState() {
       createdAt: new Date().toISOString(),
     });
     const payload: PendingQuoteStorage = {
+      zipCode: /^\d{5}$/.test(formState.zipCode) ? formState.zipCode : undefined,
       total: nextQuote.total,
       summary: nextQuote.summary,
       groups: nextQuote.groups,
@@ -685,10 +686,19 @@ export function useQuoteState() {
       );
       return;
     }
-    if (!validateContactInfo()) return;
-    savePendingQuote(quote);
-    setNextStepIntent("schedule");
-    setStep("booking");
+    if (describeOutletFollowUpNeeded && !describeOutletAnswer) {
+      setError("Answer the wire-concealment question before choosing a time.");
+      return;
+    }
+    // Booking already collects contact details. Don't ask for them twice.
+    try {
+      savePendingQuote(quote);
+    } catch {
+      setError("We couldn't carry your quote to booking. Try again, or call 404-702-4748.");
+      return;
+    }
+    setError("");
+    setLocation("/booking");
   }
 
   async function handleFollowUpRequest(
