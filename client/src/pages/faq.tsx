@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, HelpCircle, MessageCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import JsonLd from "@/components/json-ld";
+import { faqJsonLd } from "@/lib/structured-data";
 
 const faqs = [
   {
@@ -65,9 +67,14 @@ function AccordionItem({ question, answer }: { question: string; answer: string 
   );
 }
 
+const faqStructuredData = faqJsonLd(
+  faqs.flatMap((category) => category.items.map((item) => ({ question: item.q, answer: item.a }))),
+);
+
 export default function FAQ() {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
+      <JsonLd data={faqStructuredData} />
       <section className="relative overflow-hidden bg-slate-900 pb-24 pt-32 text-white">
         <div className="absolute inset-0 opacity-20">
           <div className="absolute bottom-[20%] left-[10%] h-[500px] w-[500px] rounded-full bg-indigo-600 blur-[100px]" />

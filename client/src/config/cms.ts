@@ -34,7 +34,7 @@ export const siteConfig: SiteConfig = {
     email: "PPTVInstall@gmail.com",
     serviceArea: "Metro Atlanta",
     hours: {
-      weekday: "Monday-Friday: 6:30 PM - 10:30 PM",
+      weekday: "Monday-Friday: after 5:30 PM",
       weekend: "Saturday-Sunday: 11:00 AM - 7:00 PM"
     }
   },
@@ -42,7 +42,7 @@ export const siteConfig: SiteConfig = {
     heroTitle: "Professional TV Mounting & Smart Home Installation",
     heroSubtitle: "Transform your home with expert TV mounting and smart device installation across Metro Atlanta",
     ctaText: "Book Your Installation",
-    guaranteeText: "100% Satisfaction Guaranteed"
+    guaranteeText: "Clear scope and pricing before work begins"
   },
   features: {
     showPromotions: true,

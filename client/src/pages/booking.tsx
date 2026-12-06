@@ -277,6 +277,8 @@ export default function Booking() {
       }
       trackEvent(receiptVerified ? "booking_submitted" : "booking_status_unverified", {
         source: pendingQuote ? "quote" : "direct",
+        // Booking number only (no customer details), so an ad platform counts a booking once.
+        ...(receiptVerified ? { reference: String(saved?.id) } : {}),
       });
       setLocation("/confirmation");
     } catch (error) {
