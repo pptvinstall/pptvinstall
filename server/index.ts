@@ -9,6 +9,7 @@ import { alertOnError } from "./services/errorAlertService";
 import { assertSafeBoot } from "./outbound";
 import { DbJobOsStore } from "./jobos/dbStore";
 import { reconcileStripeCheckoutEvent, StripeWebhookError, verifyStripeWebhook } from "./jobos/stripeWebhook";
+import { createNotFoundRecorder } from "./notFoundDiagnostics";
 
 // Staging safety: refuse to boot against the production DB or without admin auth.
 assertSafeBoot();
@@ -82,6 +83,23 @@ app.use((req, res, next) => {
     log(`${req.method} ${path} ${res.statusCode} in ${duration}ms`);
   });
 
+  next();
+});
+
+// Render exposes aggregate HTTP status metrics here, but request-log paths are
+// unavailable. Record only coarse, rate-limited categories for 404s; never log
+// raw paths, query strings, IP addresses, or full user-agent values.
+const recordNotFound = createNotFoundRecorder();
+app.use((req, res, next) => {
+  res.once("finish", () => {
+    if (res.statusCode !== 404) return;
+    recordNotFound({
+      pathname: req.path,
+      method: req.method,
+      accept: req.get("accept") ?? "",
+      userAgent: req.get("user-agent") ?? "",
+    });
+  });
   next();
 });
 
