@@ -1,5 +1,7 @@
 import { type Booking, type InsertBooking } from "@shared/schema";
+import { groupTakenSlotsByDate, isTakenBookingInDateRange, type TakenSlotsByDate } from "./bookingAvailability";
 import { DatabaseStorage } from "./storage.db";
+export type { TakenSlotsByDate } from "./bookingAvailability";
 
 // This interface defines what our Storage must do
 export interface IStorage {
@@ -8,6 +10,7 @@ export interface IStorage {
   createBookingIfAvailable(booking: InsertBooking): Promise<Booking | null>;
   getBookingById(id: number): Promise<Booking | null>;
   getAllBookings(): Promise<Booking[]>;
+  getTakenSlotsByDateRange(startDate: string, endDate: string): Promise<TakenSlotsByDate>;
   rescheduleBookingIfAvailable(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null>;
   updateBooking(id: number, updates: Partial<Booking>): Promise<Booking>;
 }
@@ -61,6 +64,12 @@ export class MemStorage implements IStorage {
 
   async getAllBookings(): Promise<Booking[]> {
     return Array.from(this.bookings.values());
+  }
+
+  async getTakenSlotsByDateRange(startDate: string, endDate: string): Promise<TakenSlotsByDate> {
+    return groupTakenSlotsByDate(Array.from(this.bookings.values())
+      .filter((booking) => isTakenBookingInDateRange(booking, startDate, endDate))
+      .map(({ preferredDate, appointmentTime }) => ({ preferredDate, appointmentTime })));
   }
 
   async rescheduleBookingIfAvailable(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null> {

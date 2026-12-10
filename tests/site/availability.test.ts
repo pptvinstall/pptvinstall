@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fetchTakenSlots } from "../../client/src/lib/availability.ts";
+import { fetchNextAvailableSlot, fetchTakenSlots } from "../../client/src/lib/availability.ts";
 
 test("valid availability preserves taken slots and bypasses browser cache", async () => {
   const controller = new AbortController();
   const request: typeof fetch = async (url, options) => {
     assert.equal(url, "/api/availability?date=2026-11-27");
     assert.equal(options?.cache, "no-store");
-    assert.equal(options?.signal, controller.signal);
+    assert.ok(options?.signal);
+    assert.notEqual(options?.signal, controller.signal);
+    assert.equal(options?.signal?.aborted, false);
     return Response.json(["11:00 AM"]);
   };
   assert.deepEqual(await fetchTakenSlots("2026-11-27", controller.signal, request), ["11:00 AM"]);
@@ -36,4 +38,39 @@ test("aborted requests cannot produce availability", async () => {
     options?.signal?.throwIfAborted();
     return Response.json([]);
   }), { name: "AbortError" });
+});
+
+test("slow availability requests abort at the client timeout", async () => {
+  await assert.rejects(() => fetchTakenSlots("2026-11-27", undefined, async (_url, options) => {
+    return await new Promise<Response>((_resolve, reject) => {
+      const requestSignal = options?.signal;
+      if (!requestSignal) return reject(new Error("Expected a timeout signal."));
+      requestSignal.addEventListener("abort", () => reject(requestSignal.reason), { once: true });
+    });
+  }, 10), { name: "TimeoutError" });
+});
+
+test("earliest-slot lookup bypasses cache and validates the response", async () => {
+  const result = await fetchNextAvailableSlot(undefined, async (url, options) => {
+    assert.equal(url, "/api/next-slot");
+    assert.equal(options?.cache, "no-store");
+    return Response.json({ date: "2026-11-27", time: "6:30 PM" });
+  });
+  assert.deepEqual(result, { date: "2026-11-27", time: "6:30 PM" });
+
+  for (const body of [
+    { date: "2026-02-30", time: "6:30 PM" },
+    { date: "2026-11-27", time: "99:99 PM" },
+    { date: "2026-11-27" },
+  ]) {
+    await assert.rejects(() => fetchNextAvailableSlot(undefined, async () => Response.json(body)));
+  }
+  await assert.rejects(
+    () => fetchNextAvailableSlot(undefined, async () => Response.json({ message: "No slots found soon" }, { status: 404 })),
+    /NO_OPEN_SLOTS/,
+  );
+  await assert.rejects(
+    () => fetchNextAvailableSlot(undefined, async () => Response.json({ message: "Try again" }, { status: 503 })),
+    /EARLIEST_AVAILABILITY_FAILED/,
+  );
 });

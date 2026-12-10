@@ -271,9 +271,9 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
   // --- 1. FIND NEXT AVAILABLE SLOT (SERVER SIDE LOGIC) ---
   app.get("/api/next-slot", async (req, res) => {
     try {
-      const allBookings = await storage.getAllBookings();
-
       const todayKey = atlantaDateKey();
+      const horizonEnd = addDateKeyDays(todayKey, 14);
+      const takenSlotsByDate = await storage.getTakenSlotsByDateRange(todayKey, horizonEnd);
       let foundSlot = null;
       let foundDate = null;
 
@@ -281,9 +281,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
         const dateStr = addDateKeyDays(todayKey, i);
         const targetDate = new Date(`${dateStr}T12:00:00`);
 
-        const takenOnDay = allBookings
-          .filter(b => b.preferredDate === dateStr && b.status !== 'cancelled')
-          .map(b => b.appointmentTime);
+        const takenOnDay = takenSlotsByDate[dateStr] ?? [];
 
         const firstFree = getAvailableSlots(targetDate, takenOnDay)[0];
 
@@ -310,13 +308,10 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     try {
       const date = req.query.date as string;
       if (!date) return res.json([]);
+      if (!isValidDateKey(date)) return res.status(400).json({ message: "Invalid date." });
 
-      const allBookings = await storage.getAllBookings();
-      const takenTimes = allBookings
-        .filter(b => b.preferredDate === date && b.status !== 'cancelled')
-        .map(b => b.appointmentTime);
-
-      res.json(takenTimes);
+      const takenSlotsByDate = await storage.getTakenSlotsByDateRange(date, date);
+      res.json(takenSlotsByDate[date] ?? []);
     } catch (error) {
       res.status(500).json([]);
     }
