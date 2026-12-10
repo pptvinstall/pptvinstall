@@ -5,7 +5,7 @@ import { useLocation } from "wouter";
 
 import { useToast } from "@/hooks/use-toast";
 import { trackEvent } from "@/lib/analytics";
-import { fetchTakenSlots } from "@/lib/availability";
+import { fetchNextAvailableSlot, fetchTakenSlots } from "@/lib/availability";
 import { cn } from "@/lib/utils";
 
 import BookingLoadingState from "@/pages/booking/BookingLoadingState";
@@ -136,9 +136,7 @@ export default function Booking() {
   async function findNextASAP() {
     setIsSearching(true);
     try {
-      const response = await fetch("/api/next-slot");
-      if (!response.ok) throw new Error("No slots found");
-      const next = (await response.json()) as { date: string; time: string };
+      const next = await fetchNextAvailableSlot();
       const nextDate = new Date(`${next.date}T12:00:00`);
       setDate(nextDate);
       setTime(next.time);
@@ -146,8 +144,12 @@ export default function Booking() {
       setSlotConflict("");
       trackEvent("booking_earliest_slot_selected", { date: next.date, time: next.time });
       toast({ title: "Earliest available selected", description: `${format(nextDate, "MMM d")} at ${next.time}` });
-    } catch {
-      toast({ title: "No slots found", description: "We couldn't find an opening in the next 14 days.", variant: "destructive" });
+    } catch (error) {
+      if (error instanceof Error && error.message === "NO_OPEN_SLOTS") {
+        toast({ title: "No openings in the next 14 days", description: "Call or text 404-702-4748 and we’ll help find a time.", variant: "destructive" });
+      } else {
+        toast({ title: "Couldn't check for an opening", description: "Please try again or call 404-702-4748.", variant: "destructive" });
+      }
     } finally {
       setIsSearching(false);
     }

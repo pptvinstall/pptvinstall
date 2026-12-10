@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pgTable, serial, text, varchar, timestamp, boolean, integer, jsonb, uniqueIndex, json, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, serial, text, varchar, timestamp, boolean, integer, jsonb, index, uniqueIndex, json, uuid } from 'drizzle-orm/pg-core';
 import { createInsertSchema } from 'drizzle-zod';
 import { relations } from 'drizzle-orm';
 export { bookingNotificationDeliveries } from './booking-notifications-schema';
@@ -92,7 +92,9 @@ export const bookings = pgTable('bookings', {
   transactionalSmsConsentSource: varchar('transactional_sms_consent_source', { length: 50 }),
   // Field for cancellation reason
   cancellationReason: text('cancellation_reason')
-});
+}, (table) => ({
+  preferredDateStatusIdx: index('bookings_preferred_date_status_idx').on(table.preferredDate, table.status),
+}));
 
 // Booking archives table - keeps record of deleted bookings
 export const bookingArchives = pgTable('booking_archives', {

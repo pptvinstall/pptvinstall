@@ -4,7 +4,8 @@ import {
   type Booking,
   type InsertBooking,
 } from "@shared/schema";
-import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { groupTakenSlotsByDate } from "./bookingAvailability";
 import type { IStorage } from "./storage";
 
 export class DatabaseStorage implements IStorage {
@@ -166,6 +167,19 @@ export class DatabaseStorage implements IStorage {
       .from(bookings)
       .orderBy(desc(bookings.createdAt));
     return rows.map((row) => this.toBooking(row));
+  }
+
+  async getTakenSlotsByDateRange(startDate: string, endDate: string) {
+    const rows = await db
+      .select({ preferredDate: bookings.preferredDate, appointmentTime: bookings.appointmentTime })
+      .from(bookings)
+      .where(and(
+        gte(bookings.preferredDate, startDate),
+        lte(bookings.preferredDate, endDate),
+        or(isNull(bookings.status), ne(bookings.status, "cancelled")),
+      ));
+
+    return groupTakenSlotsByDate(rows);
   }
 
   async updateBooking(id: number, updates: Partial<Booking>): Promise<Booking> {
