@@ -16,7 +16,9 @@
     "test:jobos": "tsx --test tests/jobos/*.test.ts",
     "test:site": "tsx --test tests/site/*.test.ts",
     "test:booking": "tsx --test tests/booking/*.test.ts",
-    "test": "npm run test:pricing && npm run test:jobos && npm run test:site && npm run test:booking"
+    "test": "npm run test:pricing && npm run test:jobos && npm run test:site && npm run test:booking",
+    "agent:preflight": "node scripts/agent-preflight.mjs",
+    "agent:preflight:fetch": "node scripts/agent-preflight.mjs --fetch"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1145.0",
