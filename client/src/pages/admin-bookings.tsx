@@ -8,9 +8,12 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Clock, Search, ShieldAlert, Trash2, Edit, TrendingUp, Users, Inbox, X, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { getBookingLineItems } from "@shared/booking-line-items";
 import { notificationRetryAllowed, type NotificationDelivery } from "@shared/booking-notifications";
 import {
+  bookingConfirmationOverdue,
   bookingEstimate,
+  needsBookingConfirmation,
   bookingMatchesFilter,
   bookingSortTime,
   getBookingBucket,
@@ -132,7 +135,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
       const response = await adminRequest("GET", "/api/admin/email-diagnostic");
       const data = (await response.json()) as { status?: string };
       const messages: Record<string, string> = {
-        connected: "Email is working. (This check doesn't send anything.)",
+        connected: "Gmail accepted the login. No email was sent.",
         not_configured: "Email isn't set up. The website doesn't have your Gmail login.",
         authentication_failed: "Gmail rejected the website's password. It needs a new Gmail app password.",
         connection_failed: "Couldn't reach Gmail right now. Try again in a few minutes.",
@@ -141,7 +144,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
       const message = messages[data.status || ""] || "Couldn't check email right now.";
       setEmailDiagnostic(message);
       toast({
-        title: data.status === "connected" ? "Email is working" : "Email needs attention",
+        title: data.status === "connected" ? "Gmail login verified" : "Email needs attention",
         description: message,
         variant: data.status === "connected" ? "default" : "destructive",
       });
@@ -200,9 +203,25 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
         channel: delivery.channel, expectedAttempt: delivery.attempts, confirmSend: true,
       })).json();
     },
-    onSuccess: () => toast({ title: "Email resent", description: "Gmail accepted it. It usually arrives within a minute, but that isn't guaranteed." }),
+    onSuccess: ({ delivery }: { delivery: NotificationDelivery }) => {
+      const accepted = delivery.status === "accepted";
+      toast({
+        title: accepted ? "Gmail accepted the email" : "Email delivery wasn't confirmed",
+        description: accepted ? "Check the inbox to confirm delivery." : "Review the new status before taking another action.",
+        variant: accepted ? "default" : "destructive",
+      });
+    },
     onError: (error) => toast({ title: "Couldn't resend", description: error instanceof Error ? error.message : "Refresh the page and check your Sent folder.", variant: "destructive" }),
     onSettled: () => { queryClient.invalidateQueries({ queryKey: ["/api/admin/booking-notifications"] }); },
+  });
+
+  const confirmBooking = useMutation({
+    mutationFn: async ({ id, date, time }: { id: number; date: string; time: string }) => {
+      await adminRequest("POST", `/api/admin/bookings/${id}/confirm`, { date, time });
+    },
+    onSuccess: () => toast({ title: "Customer confirmation recorded" }),
+    onError: error => toast({ title: "Couldn't record confirmation", description: error.message, variant: "destructive" }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["/api/admin/bookings"] }),
   });
 
   const rescheduleMutation = useMutation({
@@ -255,6 +274,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
   // Older cancelled and test entries remain accessible under History.
   const safeBookings = Array.isArray(bookings) ? bookings.filter(b => b && typeof b === "object") : [];
   const summary = summarizeBookingDashboard(safeBookings, now);
+  const confirmationCount = safeBookings.filter(booking => needsBookingConfirmation(booking, getBookingBucket(booking, now))).length;
   const normalizedSearch = search.trim().toLowerCase();
   const filteredBookings = safeBookings
     .filter((booking: any) => {
@@ -262,7 +282,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
         .some((value) => String(value || "").toLowerCase().includes(normalizedSearch));
       // When searching, check all history instead of hiding an old customer.
       const chosen = normalizedSearch ? "all" : bookingFilter;
-      return isMatch && bookingMatchesFilter(getBookingBucket(booking, now), chosen);
+      return isMatch && bookingMatchesFilter(getBookingBucket(booking, now), chosen, booking);
     })
     .sort((a: any, b: any) => {
       const rank: Record<string, number> = { upcoming: 0, in_progress: 1, past_due: 2, needs_review: 3, completed: 4, cancelled: 5 };
@@ -355,6 +375,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
            <div className="flex flex-wrap gap-2" aria-label="Booking status filters">
              {([
                ["actionable", "Needs you"],
+               ["pending_confirmation", `Confirm with customer (${confirmationCount})`],
                ["upcoming", `Scheduled (${summary.upcomingJobs})`],
                ["follow_up", `Follow up (${summary.followUpsNeeded})`],
                ["completed", `Completed (${summary.completedJobs})`],
@@ -390,6 +411,8 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
              {filteredBookings.map((booking: any) => {
                if (!booking || !booking.id) return null;
                const bucket = getBookingBucket(booking, now);
+               const pendingConfirmation = needsBookingConfirmation(booking, bucket);
+               const travelLines = getBookingLineItems(booking).filter(item => /^travel fee\b/i.test(item.name));
                const statusLabels: Record<string, string> = {
                  upcoming: "Scheduled",
                  in_progress: "In progress",
@@ -427,6 +450,22 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                        <div className="text-xs text-slate-500 font-medium">
                          {booking.serviceType} • {booking.streetAddress}, {booking.city}
                        </div>
+                       {travelLines.map((item, index) => (
+                         <p key={index} className="text-xs text-slate-600">{item.name}: ${item.total.toFixed(2)}</p>
+                       ))}
+                       {pendingConfirmation ? (
+                         <div className="space-y-2 text-xs text-amber-900">
+                           <p>{bookingConfirmationOverdue(booking, now) ? "Confirmation overdue · requested over an hour ago." : "Waiting for customer confirmation."} Contact the customer, then record their confirmation here.</p>
+                           <Button size="sm" variant="outline" disabled={confirmBooking.isPending || bookingsError}
+                             onClick={() => {
+                               if (window.confirm("Confirm that you agreed on this appointment with the customer?")) {
+                                 confirmBooking.mutate({ id: Number(booking.id), date: booking.preferredDate, time: booking.appointmentTime });
+                               }
+                             }}>Record confirmation</Button>
+                         </div>
+                       ) : booking.confirmedAt && bucket !== "cancelled" ? (
+                         <p className="text-xs text-slate-600">Customer confirmation recorded.</p>
+                       ) : null}
                        {bucket === "past_due" ? (
                          <p className="text-xs text-amber-900">The appointment time passed. Confirm whether it was completed, cancelled, or needs rescheduling.</p>
                        ) : null}
@@ -439,13 +478,13 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                            const delivery = notificationQuery.data?.deliveries.find(row => row.bookingId === Number(booking.id) && row.channel === channel);
                            const labels: Record<string, string> = {
                              pending: "Not sent yet", sending: "Not sure it sent. Check your Sent folder",
-                             accepted: "Sent", failed: "Didn't send", unknown: "Not sure it sent. Check your Sent folder",
+                             accepted: "Accepted by Gmail", failed: "Didn't send", unknown: "Not sure it sent. Check your Sent folder",
                              suppressed: "Sending is switched off", not_configured: "Email isn't set up",
                            };
                            const who = channel === "customer_email" ? "customer" : "you";
                            return <div key={channel} className="flex flex-wrap items-center gap-2">
                              <span className={delivery?.status === "accepted" ? "text-slate-600" : "text-amber-900"}>
-                               To {who}: {delivery ? labels[delivery.status] || "Not sure it sent. Check your Sent folder" : notificationQuery.isLoading ? "Checking…" : "No record (booked before tracking started)"}
+                               To {who}: {delivery ? labels[delivery.status] || "Not sure it sent. Check your Sent folder" : notificationQuery.isLoading ? "Checking…" : "No email record. Check your Sent folder before contacting the customer."}
                                {delivery && delivery.attempts > 1 ? ` (tried ${delivery.attempts}×)` : ""}
                              </span>
                              {delivery && bucket === "upcoming" && notificationRetryAllowed(delivery.status) ? (
@@ -453,7 +492,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                                  aria-label={`Resend booking email to ${who} for booking ${booking.id}`}
                                  onClick={() => {
                                    if (window.confirm(`Resend the booking email to ${who === "you" ? "yourself" : booking.name || "the customer"}? This sends a real email.`)) retryNotification.mutate(delivery);
-                                 }}>Resend</Button>
+                                 }}>{delivery.attempts === 0 ? "Send" : "Resend"}</Button>
                              ) : null}
                              {delivery?.code && delivery.status !== "accepted" ? <details className="w-full text-slate-400"><summary className="cursor-pointer">Advanced Details</summary>Status: {delivery.status} · code: {delivery.code} · attempts: {delivery.attempts}</details> : null}
                            </div>;

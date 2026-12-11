@@ -142,7 +142,7 @@ export class MonitoringService {
     let status: SystemHealth['status'] = 'healthy';
     if (!databaseHealthy) {
       status = 'unhealthy';
-    } else if (!emailHealthy || memory.percentage > 90 || responseTime > 2000) {
+    } else if ((!emailHealthy && smtp.status !== "suppressed") || memory.percentage > 90 || responseTime > 2000) {
       status = 'degraded';
     }
 

@@ -14,6 +14,7 @@ function formatICSDate(date: Date): string {
 
 export function generateICS(booking: {
   id: number;
+  confirmed?: boolean;
   customerName: string;
   customerEmail: string;
   date: string;
@@ -44,7 +45,7 @@ export function generateICS(booking: {
     `LOCATION:${booking.address}, ${booking.city}, ${booking.state || "GA"} ${booking.zip}`,
     "ORGANIZER;CN=Picture Perfect TV Install:mailto:pptvinstall@gmail.com",
     `ATTENDEE;CN=${booking.customerName}:mailto:${booking.customerEmail}`,
-    "STATUS:CONFIRMED",
+    booking.confirmed ? "STATUS:CONFIRMED" : "STATUS:TENTATIVE",
     "SEQUENCE:0",
     "BEGIN:VALARM",
     "TRIGGER:-PT2H",

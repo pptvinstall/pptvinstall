@@ -464,16 +464,18 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       // A saved booking is successful even when SMTP is unavailable. Report the
       // confirmation status honestly instead of claiming an email was sent.
       let confirmationEmailSent = false;
+      let notificationTrackingAvailable = true;
       try {
         const deliveries = await bookingNotifications.initial(booking);
         confirmationEmailSent = deliveries.some(delivery => delivery.channel === "customer_email" && delivery.status === "accepted");
       } catch {
+        notificationTrackingAvailable = false;
         console.error("[booking-email] tracking unavailable or attempt incomplete; booking saved", {
           bookingId: booking.id,
         });
       }
       // Phase 2A SMS foundation only: automatic transactional SMS is disabled.
-      res.json({ ...booking, confirmationEmailSent });
+      res.json({ ...booking, confirmationEmailSent, notificationTrackingAvailable });
     } catch (error) {
       if (error instanceof ZodError) {
         console.warn("Booking validation failed");
@@ -523,6 +525,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       const ics = generateICS({
         id,
         state: booking.state,
+        confirmed: Boolean(booking.confirmedAt),
         customerName: booking.name,
         customerEmail: booking.email,
         date: booking.preferredDate,
@@ -700,7 +703,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
   app.get("/api/admin/booking-notifications", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try { res.json({ deliveries: await notificationStore.list() }); }
-    catch { res.status(503).json({ message: "Email tracking isn't turned on yet. Booking emails still go out as usual." }); }
+    catch { res.status(503).json({ message: "Email history is unavailable. Check the booking before contacting the customer." }); }
   });
 
   // Pure readiness check: no booking insert, SMTP connection, email, SMS or calendar call.
@@ -715,7 +718,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     res.setHeader("Cache-Control", "no-store");
     const id = Number(req.params.id);
     const { channel, expectedAttempt, confirmSend } = req.body ?? {};
-    if (!Number.isInteger(id) || id <= 0 || !notificationChannels.includes(channel) || !Number.isInteger(expectedAttempt) || expectedAttempt < 1 || confirmSend !== true) {
+    if (!Number.isInteger(id) || id <= 0 || !notificationChannels.includes(channel) || !Number.isInteger(expectedAttempt) || expectedAttempt < 0 || confirmSend !== true) {
       return res.status(400).json({ message: "Refresh the page, then try again." });
     }
     try {
@@ -837,6 +840,28 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     } catch (error) {
       console.error("Admin reschedule error:", error);
       return res.status(500).json({ message: "Could not reschedule this appointment right now." });
+    }
+  });
+
+  // The owner records contact made outside this screen. No outbound message.
+  app.post("/api/admin/bookings/:id/confirm", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const id = Number(req.params.id);
+    const { date, time } = req.body ?? {};
+    if (!Number.isInteger(id) || id <= 0 || typeof date !== "string" || typeof time !== "string") {
+      return res.status(400).json({ message: "Choose a valid booking and appointment." });
+    }
+    try {
+      atlantaSlotInstant(date, time);
+    } catch {
+      return res.status(400).json({ message: "Check the appointment date and time." });
+    }
+    try {
+      const booking = await storage.confirmBooking(id, date, time);
+      if (!booking) return res.status(409).json({ message: "This appointment changed or is closed. Refresh the list." });
+      return res.json({ id, confirmedAt: booking.confirmedAt });
+    } catch {
+      return res.status(503).json({ message: "Couldn't record confirmation. Refresh before trying again." });
     }
   });
 

@@ -49,3 +49,27 @@ test("staging health always reports outbound SMTP as suppressed", () => {
     if (oldMode === undefined) delete process.env.OUTBOUND_MODE; else process.env.OUTBOUND_MODE = oldMode;
   }
 });
+
+test("an observed SMTP login becomes stale after a day and suppressed health is passive", async t => {
+  const { default: nodemailer } = await import("nodemailer");
+  const { createGuardedTransport } = await import("../../server/outbound");
+  const original = { ...process.env };
+  let verifies = 0;
+  t.mock.method(nodemailer, "createTransport", () => ({
+    verify: async () => { verifies++; return true; },
+  }));
+  t.after(() => { process.env = original; });
+  process.env.GMAIL_USER = "smtp-test@example.invalid";
+  process.env.GMAIL_APP_PASSWORD = "placeholder-only-not-a-secret";
+  process.env.APP_ENV = "production";
+  delete process.env.OUTBOUND_MODE;
+  const transport = createGuardedTransport({});
+  assert.equal(await transport.verify(), true);
+  const seen = getSmtpAuthenticationState();
+  assert.equal(seen.status, "connected");
+  assert.equal(getSmtpAuthenticationState(Date.parse(seen.checkedAt!) + 86_400_000).status, "stale");
+  process.env.OUTBOUND_MODE = "suppress";
+  assert.deepEqual(getSmtpAuthenticationState(), { status: "suppressed", checkedAt: null, configured: true });
+  assert.equal(await transport.verify(), false);
+  assert.equal(verifies, 1);
+});

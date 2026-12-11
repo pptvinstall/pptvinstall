@@ -12,6 +12,7 @@ export interface IStorage {
   getAllBookings(): Promise<Booking[]>;
   getTakenSlotsByDateRange(startDate: string, endDate: string): Promise<TakenSlotsByDate>;
   rescheduleBookingIfAvailable(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null>;
+  confirmBooking(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null>;
   updateBooking(id: number, updates: Partial<Booking>): Promise<Booking>;
 }
 
@@ -33,6 +34,7 @@ export class MemStorage implements IStorage {
     const booking: Booking = { 
       ...insertBooking, 
       id: String(id),
+      createdAt: new Date().toISOString(),
       // Default to "active" if not provided
       status: insertBooking.status || "active",
       // Default to empty object if breakdown missing
@@ -86,7 +88,16 @@ export class MemStorage implements IStorage {
 
     if (isTaken) return null;
 
-    const updated = { ...booking, preferredDate, appointmentTime };
+    const updated = { ...booking, preferredDate, appointmentTime, confirmedAt: undefined };
+    this.bookings.set(id, updated);
+    return updated;
+  }
+
+  async confirmBooking(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null> {
+    const booking = this.bookings.get(id);
+    if (!booking || !["active", "scheduled"].includes(booking.status ?? "active") ||
+      booking.preferredDate !== preferredDate || booking.appointmentTime !== appointmentTime) return null;
+    const updated = { ...booking, confirmedAt: booking.confirmedAt ?? new Date().toISOString() };
     this.bookings.set(id, updated);
     return updated;
   }

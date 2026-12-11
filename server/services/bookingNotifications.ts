@@ -50,29 +50,17 @@ export class DbNotificationStore {
 export class BookingNotifications {
   constructor(private store: DbNotificationStore, private send: (booking: NotificationBooking, channel: NotificationChannel) => Promise<NotificationOutcome>) {}
   async initial(booking: NotificationBooking): Promise<NotificationDelivery[]> {
-    try {
-      await this.store.ensure(booking);
-    } catch {
-      // Tracking storage is unavailable (e.g. the reviewed migration has not
-      // been applied yet). No row was written, so nothing has been claimed or
-      // sent: send each channel exactly once, untracked, as before tracking
-      // existed. A saved booking must never silently lose its receipts.
-      console.error("[booking-email] notification tracking unavailable; sending untracked", { bookingId: booking.id });
-      return Promise.all(notificationChannels.map(async channel => {
-        let outcome: NotificationOutcome;
-        try { outcome = await this.send(booking, channel); }
-        catch { outcome = { status: "unknown", code: "transport_unknown" }; }
-        return { bookingId: Number(booking.id), channel, status: outcome.status, attempts: 1, code: outcome.code ?? null, updatedAt: new Date().toISOString() };
-      }));
-    }
+    // Do not send without a durable claim. The saved booking still appears
+    // in the owner's queue even if the tracking table is unavailable.
+    await this.store.ensure(booking);
     return Promise.all(notificationChannels.map(channel => this.attempt(booking, channel, 0, false)));
   }
   async retry(booking: NotificationBooking, channel: NotificationChannel, expectedAttempt: number): Promise<NotificationDelivery> {
     if (!["active", "scheduled"].includes(String(booking.status)) || atlantaSlotInstant(booking.preferredDate, booking.appointmentTime).getTime() <= Date.now()) {
       throw new NotificationConflict("You can only resend for upcoming, active bookings.");
     }
-    if (!Number.isInteger(expectedAttempt) || expectedAttempt < 1) throw new NotificationConflict("Refresh the page, then try again.");
-    return this.attempt(booking, channel, expectedAttempt, true);
+    if (!Number.isInteger(expectedAttempt) || expectedAttempt < 0) throw new NotificationConflict("Refresh the page, then try again.");
+    return this.attempt(booking, channel, expectedAttempt, expectedAttempt > 0);
   }
   private async attempt(booking: NotificationBooking, channel: NotificationChannel, expectedAttempt: number, retry: boolean): Promise<NotificationDelivery> {
     const existing = await this.store.get(Number(booking.id), channel);
