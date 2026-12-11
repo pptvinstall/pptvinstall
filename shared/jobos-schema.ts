@@ -43,6 +43,8 @@ export const jobs = pgTable(
     customerId: integer("customer_id"),
     crmContactId: integer("crm_contact_id"),
     source: varchar("source", { length: 20 }).notNull().default("manual"),
+    leadSource: varchar("lead_source", { length: 20 }),
+    workCompletedAt: timestamp("work_completed_at", { withTimezone: true }),
     scheduledFor: timestamp("scheduled_for", { withTimezone: true }),
     scope: jsonb("scope").notNull(),
     context: jsonb("context").notNull().default({}),

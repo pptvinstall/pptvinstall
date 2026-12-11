@@ -1,6 +1,7 @@
 import { StrictMode, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Switch, Route } from "wouter";
+import { getWebLead } from "@/lib/web-lead";
 import { MotionConfig } from "framer-motion";
 import "./index.css";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -65,6 +66,7 @@ function PageLoader() {
 function PageViewTracker() {
   const [location] = useLocation();
   useEffect(() => {
+    getWebLead();
     trackPageView(location);
     if (!window.location.hash) window.scrollTo(0, 0);
   }, [location]);

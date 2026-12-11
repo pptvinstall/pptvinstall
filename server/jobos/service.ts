@@ -1,3 +1,4 @@
+import { manualLeadSourceSchema } from "@shared/lead-tracking";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import {
@@ -93,6 +94,7 @@ export const createJobSchema = z.object({
   customerId: z.number().int().positive().nullable().optional(),
   crmContactId: z.number().int().positive().nullable().optional(),
   source: z.enum(["manual", "booking", "ai_intake", "quote_tool", "synthetic"]).default("manual"),
+  leadSource: manualLeadSourceSchema.optional(),
   scheduledFor: z.string().datetime({ offset: true }).nullable().optional(),
   scope: jobScopeSchema.optional(),
   context: jobContextSchema.optional(),
@@ -259,6 +261,7 @@ export class JobOsService {
       customerId: data.customerId ?? null,
       crmContactId: data.crmContactId ?? null,
       source: data.source,
+      leadSource: data.leadSource,
       scheduledFor: data.scheduledFor ?? null,
       scope,
       context,
@@ -268,6 +271,17 @@ export class JobOsService {
     await this.syncScopeItems(job.id, scope);
     if (data.intakeId) await this.linkIntakeToJob(data.intakeId, job.id);
     return job;
+  }
+
+  async completeManualLead(jobId: string) {
+    const job = await this.requireJob(jobId);
+    if (!job.leadSource || job.bookingId !== null || job.source === "synthetic" || job.status === "cancelled") {
+      throw new ConflictError("Complete linked bookings from the bookings screen. Cancelled and test jobs cannot be completed here.", "LEAD_COMPLETION_UNAVAILABLE");
+    }
+    if (job.workCompletedAt) return job;
+    const completed = await this.store.markWorkCompleted(jobId);
+    if (!completed) throw new ConflictError("This job is no longer eligible for completion.", "LEAD_COMPLETION_UNAVAILABLE");
+    return completed;
   }
 
   async updateScope(jobId: string, scopeInput: unknown, contextInput: unknown): Promise<JobRecord> {
@@ -410,7 +424,7 @@ export class JobOsService {
       configVersion = active.version;
     }
     const record = await this.store.upsertActuals({ jobId, quoteVersionId: basis?.id ?? null, actuals, profitability, configVersion });
-    if (["lead", "scoped", "quoted", "scheduled", "in_progress"].includes(job.status)) await this.store.updateJob(jobId, { status: "completed" });
+    if (job.status !== "cancelled" && !job.workCompletedAt) await this.store.markWorkCompleted(jobId);
     return record;
   }
 
