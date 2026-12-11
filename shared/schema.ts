@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { webLeadSchema, type WebLead } from './lead-tracking';
 import { pgTable, serial, text, varchar, timestamp, boolean, integer, jsonb, index, uniqueIndex, json, uuid } from 'drizzle-orm/pg-core';
 import { createInsertSchema } from 'drizzle-zod';
 import { relations } from 'drizzle-orm';
@@ -45,7 +46,8 @@ export const bookingSchema = z.object({
   tvSize: z.string().optional(),
   mountType: z.string().optional(),
   wallMaterial: z.string().optional(),
-  specialInstructions: z.string().optional()
+  specialInstructions: z.string().optional(),
+  webLead: webLeadSchema.optional()
 });
 
 // Business hours schema
@@ -83,6 +85,7 @@ export const bookings = pgTable('bookings', {
   mountType: varchar('mount_type', { length: 50 }),
   wallMaterial: varchar('wall_material', { length: 50 }),
   specialInstructions: text('special_instructions'),
+  webLead: jsonb('web_lead').$type<WebLead>(),
   managementToken: uuid("management_token").defaultRandom().notNull(),
   createdAt: timestamp('created_at').defaultNow(),
   // Consent to receiving notifications

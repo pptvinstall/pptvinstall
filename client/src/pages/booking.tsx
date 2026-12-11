@@ -1,3 +1,4 @@
+import { getWebLead } from "@/lib/web-lead";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { Check } from "lucide-react";
@@ -204,6 +205,7 @@ export default function Booking() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          webLead: getWebLead(),
           name: `${details.firstName.trim()} ${details.lastName.trim()}`,
           email: details.email.trim(),
           phone: details.phone.trim(),

@@ -29,6 +29,7 @@ export type NewJob = {
   customerId?: number | null;
   crmContactId?: number | null;
   source: JobRecord["source"];
+  leadSource?: JobRecord["leadSource"];
   scheduledFor?: string | null;
   scope: JobScopeInput;
   context: JobContextInput;
@@ -75,6 +76,7 @@ export interface JobOsStore {
   getJob(id: string): Promise<JobRecord | null>;
   listJobs(opts?: { status?: JobStatus; limit?: number }): Promise<JobRecord[]>;
   updateJob(id: string, patch: JobPatch): Promise<JobRecord>;
+  markWorkCompleted(id: string): Promise<JobRecord | null>;
   replaceScopeItems(jobId: string, items: Array<{ kind: "tv" | "extra" | "item"; attributes: unknown }>): Promise<void>;
 
   // quotes

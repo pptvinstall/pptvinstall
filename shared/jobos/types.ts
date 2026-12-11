@@ -1,3 +1,4 @@
+import type { ManualLeadSource } from "../lead-tracking";
 import type { JobContextInput, JobScopeInput } from "../pricing/scope";
 import type { EconomicsConfig } from "../pricing/config";
 import type { QuoteSnapshot } from "../pricing/quote";
@@ -46,6 +47,8 @@ export interface JobRecord {
   customerId: number | null;
   crmContactId: number | null;
   source: "manual" | "booking" | "ai_intake" | "quote_tool" | "synthetic";
+  leadSource?: ManualLeadSource | null;
+  workCompletedAt?: string | null;
   scheduledFor: string | null;
   scope: JobScopeInput;
   context: JobContextInput;

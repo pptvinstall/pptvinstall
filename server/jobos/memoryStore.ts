@@ -75,6 +75,8 @@ export class MemoryJobOsStore implements JobOsStore {
       customerId: job.customerId ?? null,
       crmContactId: job.crmContactId ?? null,
       source: job.source,
+      leadSource: job.leadSource ?? null,
+      workCompletedAt: null,
       scheduledFor: job.scheduledFor ?? null,
       scope: clone(job.scope),
       context: clone(job.context),
@@ -100,6 +102,15 @@ export class MemoryJobOsStore implements JobOsStore {
     Object.assign(j, clone(patch), { updatedAt: now() });
     return clone(j);
   }
+  async markWorkCompleted(id: string) {
+    const job = this.jobs.get(id);
+    if (!job || job.status === "cancelled") return null;
+    if (job.status !== "invoiced" && job.status !== "paid") job.status = "completed";
+    job.workCompletedAt ??= now();
+    job.updatedAt = now();
+    return clone(job);
+  }
+
   async replaceScopeItems(jobId: string, items: Array<{ kind: "tv" | "extra" | "item"; attributes: unknown }>) {
     this.scopeItems.set(jobId, clone(items));
   }
