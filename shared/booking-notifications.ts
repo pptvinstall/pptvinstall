@@ -14,5 +14,5 @@ export interface NotificationDelivery {
   updatedAt: string;
 }
 export function notificationRetryAllowed(status: NotificationStatus): boolean {
-  return status === "failed" || status === "suppressed" || status === "not_configured";
+  return status === "pending" || status === "failed" || status === "suppressed" || status === "not_configured";
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  bookingConfirmationOverdue,
   bookingEstimate,
   bookingMatchesFilter,
   bookingSortTime,
@@ -66,4 +67,14 @@ test("bad dates are flagged for review and dollar amounts are never presumed pai
   assert.equal(bookingEstimate("-20"), 0);
   assert.ok(bookingSortTime({ preferredDate: "2026-11-09", appointmentTime: "11:00 AM" })
     < bookingSortTime({ preferredDate: "2026-11-09", appointmentTime: "1:30 PM" }));
+});
+
+
+test("confirmation queue separates a human confirmation from appointment status", () => {
+  const booking = { status: "active", preferredDate: "2026-11-09", appointmentTime: "6:30 PM", createdAt: "2026-11-09T16:00:00Z" };
+  assert.equal(bookingMatchesFilter("upcoming", "pending_confirmation", booking), true);
+  assert.equal(bookingConfirmationOverdue(booking, atNoonInAtlanta), true);
+  assert.equal(bookingConfirmationOverdue(booking, new Date("2026-11-09T16:59:59Z")), false);
+  assert.equal(bookingMatchesFilter("upcoming", "pending_confirmation", { ...booking, confirmedAt: "2026-11-09T16:30:00Z" }), false);
+  assert.equal(bookingMatchesFilter("cancelled", "pending_confirmation", booking), false);
 });

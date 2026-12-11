@@ -59,6 +59,7 @@ export function clearOutbox(): void {
 export type SmtpAuthenticationStatus =
   | "not_configured"
   | "not_verified"
+  | "stale"
   | "connected"
   | "authentication_failed"
   | "connection_failed"
@@ -72,24 +73,27 @@ function setSmtpStatus(status: SmtpAuthenticationStatus): void {
   lastSmtpCheckedAt = new Date().toISOString();
 }
 
-function recordSmtpFailure(error: unknown): void {
+function recordSmtpFailure(error: unknown, verifying = false): void {
   const code = error && typeof error === "object" && "code" in error
     ? String((error as { code?: unknown }).code)
     : "unknown";
   if (code === "EAUTH") setSmtpStatus("authentication_failed");
-  else if (code === "ECONNECTION" || code === "ETIMEDOUT" || code === "ESOCKET") {
+  else if (verifying || ["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS", "ETLS"].includes(code)) {
     setSmtpStatus("connection_failed");
   }
 }
 
-export function getSmtpAuthenticationState() {
+// The last successful observation is useful for a day, then requires review.
+const SMTP_VERIFICATION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export function getSmtpAuthenticationState(now = Date.now()) {
   const configured = Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
-  return {
-    configured,
-    status: !configured ? "not_configured" as const
-      : outboundSuppressed() ? "suppressed" as const : lastSmtpStatus,
-    checkedAt: lastSmtpCheckedAt,
-  };
+  if (!configured) return { configured, status: "not_configured" as const, checkedAt: null };
+  if (outboundSuppressed()) return { configured, status: "suppressed" as const, checkedAt: null };
+  const checkedAt = lastSmtpCheckedAt;
+  const stale = lastSmtpStatus === "connected" && checkedAt !== null &&
+    now - Date.parse(checkedAt) >= SMTP_VERIFICATION_MAX_AGE_MS;
+  return { configured, status: stale ? "stale" as const : lastSmtpStatus, checkedAt };
 }
 
 type MailOptions = { to?: unknown; subject?: string } & Record<string, unknown>;
@@ -101,22 +105,20 @@ export function createGuardedTransport(options: Record<string, unknown>) {
     // Auth-only SMTP handshake; does not send an email.
     async verify(): Promise<boolean> {
       if (outboundSuppressed()) {
-        setSmtpStatus("suppressed");
         return false;
       }
       try {
         const verified = await real.verify();
-        if (verified) setSmtpStatus("connected");
+        setSmtpStatus(verified ? "connected" : "connection_failed");
         return verified;
       } catch (error) {
-        recordSmtpFailure(error);
+        recordSmtpFailure(error, true);
         throw error;
       }
     },
     async sendMail(mail: MailOptions) {
       if (outboundSuppressed()) {
         recordSuppressed("email", mail.to, String(mail.subject ?? "(no subject)"));
-        setSmtpStatus("suppressed");
         return { messageId: "suppressed", accepted: [], rejected: [], suppressed: true } as unknown as Awaited<ReturnType<typeof real.sendMail>>;
       }
       try {

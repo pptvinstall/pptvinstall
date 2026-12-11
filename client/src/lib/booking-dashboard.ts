@@ -8,12 +8,14 @@ export type BookingBucket =
   | "cancelled"
   | "needs_review";
 
-export type BookingFilter = "actionable" | "upcoming" | "follow_up" | "completed" | "cancelled" | "all";
+export type BookingFilter = "actionable" | "pending_confirmation" | "upcoming" | "follow_up" | "completed" | "cancelled" | "all";
 
 export interface DashboardBooking {
   status?: string | null;
   preferredDate?: string | null;
   appointmentTime?: string | null;
+  confirmedAt?: string | null;
+  createdAt?: string | null;
   pricingTotal?: string | number | null;
   name?: string | null;
   serviceType?: string | null;
@@ -63,7 +65,17 @@ export function bookingSortTime(booking: DashboardBooking): number {
   }
 }
 
-export function bookingMatchesFilter(bucket: BookingBucket, filter: BookingFilter): boolean {
+export function needsBookingConfirmation(booking: DashboardBooking, bucket: BookingBucket): boolean {
+  return (bucket === "upcoming" || bucket === "in_progress") && !booking.confirmedAt;
+}
+
+export function bookingConfirmationOverdue(booking: DashboardBooking, now: Date): boolean {
+  const requestedAt = Date.parse(booking.createdAt ?? "");
+  return now.getTime() - requestedAt >= 60 * 60 * 1000;
+}
+
+export function bookingMatchesFilter(bucket: BookingBucket, filter: BookingFilter, booking?: DashboardBooking): boolean {
+  if (filter === "pending_confirmation") return Boolean(booking && needsBookingConfirmation(booking, bucket));
   if (filter === "all") return true;
   if (filter === "actionable") return !["completed", "cancelled"].includes(bucket);
   if (filter === "upcoming") return bucket === "upcoming" || bucket === "in_progress";

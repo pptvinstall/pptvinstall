@@ -76,6 +76,7 @@ export const bookings = pgTable('bookings', {
   preferredDate: varchar('preferred_date', { length: 50 }).notNull(),
   appointmentTime: varchar('appointment_time', { length: 20 }).notNull(),
   status: varchar('status', { length: 20 }).default('active'),
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   pricingTotal: text('total_price'),
   pricingBreakdown: text('detailed_services'),
   // Additional fields for admin panel
@@ -138,7 +139,8 @@ export const businessHours = pgTable('business_hours', {
 // Create Drizzle insert schemas
 export const insertBookingDrizzleSchema = createInsertSchema(bookings).omit({ 
   id: true,
-  createdAt: true 
+  createdAt: true,
+  confirmedAt: true,
 });
 
 export const insertBusinessHoursDrizzleSchema = createInsertSchema(businessHours).omit({
@@ -157,6 +159,7 @@ export type InsertContactMessage = z.infer<typeof insertContactMessageSchema>;
 export type Booking = z.infer<typeof bookingSchema> & {
   id?: string;
   managementToken?: string;
+  confirmedAt?: string;
   createdAt?: string;
   cancellationReason?: string;
 };

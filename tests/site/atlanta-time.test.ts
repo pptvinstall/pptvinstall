@@ -54,4 +54,8 @@ test("generated calendar invites store actual UTC instants for Atlanta bookings"
   assert.match(generateICS({ ...appointment, state: "SC" }), /, SC 30301/);
   assert.match(ics, /DTSTART:20260715T213000Z/);
   assert.match(ics, /DTEND:20260715T233000Z/);
+  assert.match(ics, /STATUS:TENTATIVE/);
+  assert.match(generateICS({ ...appointment, confirmed: true }), /STATUS:CONFIRMED/);
+  assert.match(generateICS({ ...appointment, date: "2026-10-22" }), /DTSTART:20261022T213000Z/);
+  assert.match(generateICS({ ...appointment, date: "2026-01-15" }), /DTSTART:20260115T223000Z/);
 });

@@ -98,22 +98,34 @@ test("reviewed additive migration can be rerun without clearing delivery evidenc
   } finally { await client.close(); }
 });
 
-test("missing tracking table never silences booking emails: each channel is sent once, untracked", async () => {
-  const client = new PGlite(); // deliberately WITHOUT the migration: the production state before manual apply
-  const sent: string[] = [];
-  const service = new BookingNotifications(new DbNotificationStore(drizzle(client)), async (_b, channel) => { sent.push(channel); return { status: "accepted", code: "smtp_accepted" }; });
+test("missing tracking storage never sends without a durable claim", async () => {
+  const client = new PGlite();
+  let sends = 0;
+  const service = new BookingNotifications(new DbNotificationStore(drizzle(client)), async () => {
+    sends++;
+    return { status: "accepted" };
+  });
   try {
-    const deliveries = await service.initial(booking);
-    assert.deepEqual(sent.sort(), ["customer_email", "owner_email"]);
-    assert.ok(deliveries.every(d => d.status === "accepted" && d.attempts === 1));
+    await assert.rejects(() => service.initial(booking));
+    assert.equal(sends, 0);
   } finally { await client.close(); }
 });
 
-test("untracked fallback reports a thrown transport as unknown instead of failing the booking", async () => {
-  const client = new PGlite();
-  const service = new BookingNotifications(new DbNotificationStore(drizzle(client)), async () => { throw new Error("socket closed"); });
+test("a recorded pending attempt can be recovered exactly once", async () => {
+  let sends = 0;
+  const { client, store, service } = await setup(async () => {
+    sends++;
+    return { status: "accepted" };
+  });
   try {
-    const deliveries = await service.initial(booking);
-    assert.ok(deliveries.every(d => d.status === "unknown" && d.code === "transport_unknown"));
+    await store.ensure(booking);
+    const results = await Promise.allSettled([
+      service.retry(booking, "customer_email", 0),
+      service.retry(booking, "customer_email", 0),
+    ]);
+    assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+    assert.equal(sends, 1);
+    assert.equal((await store.get(1, "customer_email"))?.attempts, 1);
+    assert.equal((await store.get(1, "owner_email"))?.status, "pending");
   } finally { await client.close(); }
 });

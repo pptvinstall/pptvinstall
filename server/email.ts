@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { addHours, formatICSDate, parseBookingDateTime } from "./services/calendarService";
 import type { InsertContactMessage } from "@shared/schema";
 import type { NotificationChannel, NotificationOutcome } from "@shared/booking-notifications";
+import { getBookingLineItems, type BookingLineItem } from "@shared/booking-line-items";
 import { sendTrackedMail } from "./services/bookingMail";
 
 const transporter = createGuardedTransport({
@@ -48,8 +49,6 @@ export async function diagnoseBookingEmailConnection(): Promise<MailDiagnostic> 
   }
 }
 
-type LineItem = { name: string; total: number };
-
 export type BookingEmailDelivery = {
   customerEmailSent: boolean;
   ownerEmailSent: boolean;
@@ -69,33 +68,13 @@ function formatAppointment(date: string, time: string) {
   return format(new Date(`${date}T12:00:00`), "EEEE, MMMM d yyyy") + ` at ${time}`;
 }
 
-function parseLineItems(booking: any): LineItem[] {
-  try {
-    const data = JSON.parse(booking.pricingBreakdown || "{}");
-    if (Array.isArray(data.items)) {
-      return data.items.map((item: any) => ({ name: item.name || "Service", total: Number(item.lineTotal ?? item.price ?? 0) }));
-    }
-    if (Array.isArray(data.quoteGroups)) {
-      return data.quoteGroups.flatMap((group: any) =>
-        (group.items || []).map((item: any) => ({
-          name: group.title === "Shared Services" ? item.name : `${group.title} - ${item.name}`,
-          total: Number(item.lineTotal ?? 0),
-        })),
-      );
-    }
-  } catch (error) {
-    console.error("Could not parse booking line items:", error);
-  }
-  return [{ name: booking.serviceType || "Service", total: Number(booking.pricingTotal || 0) }];
-}
-
-function renderItemsHtml(items: LineItem[]) {
+function renderItemsHtml(items: BookingLineItem[]) {
   return items
     .map((item) => `<tr><td style="padding:8px 0;color:#334155;">${item.name}</td><td style="padding:8px 0;text-align:right;font-weight:700;color:#0f172a;">$${Math.abs(item.total)}</td></tr>`)
     .join("");
 }
 
-function renderItemsText(items: LineItem[]) {
+function renderItemsText(items: BookingLineItem[]) {
   return items.map((item) => `- ${item.name}: $${Math.abs(item.total)}`).join("\n");
 }
 
@@ -124,7 +103,7 @@ function getGoogleCalendarUrl(booking: any, summary: string) {
 export async function sendBookingEmails(booking: any, onlyChannel?: NotificationChannel): Promise<BookingEmailDelivery> {
   const [firstName] = String(booking.name || "").split(" ");
   const appointmentLabel = formatAppointment(booking.preferredDate, booking.appointmentTime);
-  const items = parseLineItems(booking);
+  const items = getBookingLineItems(booking);
   const itemsHtml = renderItemsHtml(items);
   const itemsText = renderItemsText(items);
   const address = `${booking.streetAddress}, ${booking.city}, ${booking.state} ${booking.zipCode}`;

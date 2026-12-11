@@ -1,18 +1,21 @@
 import { db } from "./db";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
   bookings,
   type Booking,
   type InsertBooking,
 } from "@shared/schema";
-import { and, desc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { groupTakenSlotsByDate } from "./bookingAvailability";
 import type { IStorage } from "./storage";
 
 export class DatabaseStorage implements IStorage {
+  constructor(private readonly database: PgDatabase<PgQueryResultHKT, any> = db) {}
+
   // ── Booking methods ───────────────────────────────────────────────────────
 
   async createBooking(insertBooking: InsertBooking): Promise<Booking> {
-    const [row] = await db
+    const [row] = await this.database
       .insert(bookings)
       .values({
         name: insertBooking.name,
@@ -52,7 +55,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBookingIfAvailable(insertBooking: InsertBooking): Promise<Booking | null> {
-    return db.transaction(async (tx) => {
+    return this.database.transaction(async (tx) => {
       // Serialize only attempts for this exact date/time. The transaction-scoped
       // advisory lock is released automatically on commit/rollback.
       await tx.execute(
@@ -117,7 +120,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async rescheduleBookingIfAvailable(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null> {
-    return db.transaction(async (tx) => {
+    return this.database.transaction(async (tx) => {
       await tx.execute(
         sql`select pg_advisory_xact_lock(
           hashtext(${preferredDate}),
@@ -142,7 +145,7 @@ export class DatabaseStorage implements IStorage {
 
       const [row] = await tx
         .update(bookings)
-        .set({ preferredDate, appointmentTime })
+        .set({ preferredDate, appointmentTime, confirmedAt: null })
         .where(eq(bookings.id, id))
         .returning();
 
@@ -152,7 +155,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getBookingById(id: number): Promise<Booking | null> {
-    const [row] = await db
+    const [row] = await this.database
       .select()
       .from(bookings)
       .where(eq(bookings.id, id))
@@ -162,7 +165,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllBookings(): Promise<Booking[]> {
-    const rows = await db
+    const rows = await this.database
       .select()
       .from(bookings)
       .orderBy(desc(bookings.createdAt));
@@ -170,7 +173,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTakenSlotsByDateRange(startDate: string, endDate: string) {
-    const rows = await db
+    const rows = await this.database
       .select({ preferredDate: bookings.preferredDate, appointmentTime: bookings.appointmentTime })
       .from(bookings)
       .where(and(
@@ -180,6 +183,16 @@ export class DatabaseStorage implements IStorage {
       ));
 
     return groupTakenSlotsByDate(rows);
+  }
+
+  async confirmBooking(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null> {
+    const [row] = await this.database.update(bookings)
+      .set({ confirmedAt: sql`coalesce(${bookings.confirmedAt}, now())` })
+      .where(and(eq(bookings.id, id), eq(bookings.preferredDate, preferredDate),
+        eq(bookings.appointmentTime, appointmentTime),
+        or(isNull(bookings.status), inArray(bookings.status, ["active", "scheduled"]))))
+      .returning();
+    return row ? this.toBooking(row) : null;
   }
 
   async updateBooking(id: number, updates: Partial<Booking>): Promise<Booking> {
@@ -203,7 +216,7 @@ export class DatabaseStorage implements IStorage {
           : JSON.stringify(updates.pricingBreakdown);
     }
 
-    const [row] = await db
+    const [row] = await this.database
       .update(bookings)
       .set(patch)
       .where(eq(bookings.id, id))
@@ -244,6 +257,7 @@ export class DatabaseStorage implements IStorage {
       transactionalSmsConsentAt: row.transactionalSmsConsentAt?.toISOString() ?? undefined,
       transactionalSmsConsentSource: row.transactionalSmsConsentSource ?? undefined,
       cancellationReason: row.cancellationReason ?? undefined,
+      confirmedAt: row.confirmedAt?.toISOString(),
       createdAt: row.createdAt?.toISOString() ?? undefined,
     } as unknown as Booking;
   }
