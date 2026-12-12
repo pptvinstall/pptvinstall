@@ -335,6 +335,12 @@ export default function Booking() {
           <QuoteSummaryCard pendingQuote={pendingQuote} quoteExpanded={quoteExpanded} onToggleExpanded={() => setQuoteExpanded((current) => !current)} />
         </Suspense>
 
+        {step === 2 && date && time && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-blue-50 px-4 py-2 text-sm text-blue-900">
+            <span>{format(date, "EEE, MMM d")} at {time} ET</span>
+            <button type="button" className="min-h-11 font-semibold underline" onClick={() => setStep(1)}>Change time</button>
+          </div>
+        )}
         <div className="mb-8 rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             {stepFlow.map((entry, index) => {
