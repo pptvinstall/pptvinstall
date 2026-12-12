@@ -7,6 +7,8 @@
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <link rel="canonical" href="https://pptvinstall.com/" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <title>TV Mounting Atlanta | Picture Perfect TV Install</title>
@@ -167,12 +169,14 @@
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').then((registration) => {
-            registration.update();
-            if (registration.waiting) {
-              registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-            }
-          });
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {
+            const check = () => registration.update().catch(() => {});
+            window.addEventListener('online', check);
+            window.addEventListener('pageshow', check);
+            document.addEventListener('visibilitychange', () => {
+              if (!document.hidden) check();
+            });
+          }).catch(() => {});
         });
       }
     </script>
