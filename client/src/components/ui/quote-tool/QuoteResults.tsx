@@ -120,7 +120,7 @@ export default function QuoteResults() {
       : "Estimated total: " + formatPrice(quote.total),
     ...reviewGroups.flatMap(group => [
       group.title,
-      ...group.items.map(item => " - " + item.name + (item.lineTotal && displayState !== "review-only"
+      ...group.items.map(item => " - " + (item.qty && item.qty > 1 ? item.qty + "x " : "") + item.name + (item.lineTotal && displayState !== "review-only"
         ? " (" + (item.lineTotal < 0 ? "-" : "") + formatPrice(Math.abs(item.lineTotal)) + ")" : "")),
     ]),
     quote.discount > 0 && displayState !== "review-only" && "Discount: -" + formatPrice(quote.discount),
