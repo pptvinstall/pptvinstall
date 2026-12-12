@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-import type { Details } from "@/pages/booking/shared";
+import { validateDetails, type Details } from "@/pages/booking/shared";
 
 type Props = {
   details: Details;
@@ -16,7 +17,17 @@ type Props = {
   onContinue: () => void;
 };
 
-export default function BookingDetailsStep({ details, errors, setDetails, onBack, onContinue }: Props) {
+export default function BookingDetailsStep({ details, errors: submittedErrors, setDetails, onBack, onContinue }: Props) {
+  const checked = Object.keys(submittedErrors).length > 0;
+  const errors = checked ? validateDetails(details) : submittedErrors;
+  const count = Object.keys(errors).length;
+  useEffect(() => {
+    const first = Object.keys(submittedErrors)[0];
+    if (!first) return;
+    const input = document.getElementById("booking-" + first);
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "center" });
+  }, [submittedErrors]);
   return (
     <div className="space-y-6">
       <Button variant="ghost" className="pl-0" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Back to date and time</Button>
@@ -25,6 +36,10 @@ export default function BookingDetailsStep({ details, errors, setDetails, onBack
           <h1 className="text-3xl font-extrabold text-slate-900">Your details</h1>
           <p className="text-slate-500">We use this to confirm your appointment and know where to go.</p>
         </div>
+        <form noValidate onSubmit={event => { event.preventDefault(); onContinue(); }}>
+        {count > 0 && <p role="alert" className="mt-4 text-sm font-semibold text-red-700">
+          Check {count} {count === 1 ? "field" : "fields"} below before continuing.
+        </p>}
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           {([
             { key: "firstName", label: "First name", type: "text", autoComplete: "given-name" },
@@ -34,36 +49,47 @@ export default function BookingDetailsStep({ details, errors, setDetails, onBack
           ] as const).map((field) => (
             <div key={field.key} className="space-y-2">
               <Label htmlFor={`booking-${field.key}`}>{field.label}</Label>
-              <Input id={`booking-${field.key}`} name={field.key} type={field.type} autoComplete={field.autoComplete} value={details[field.key]} onChange={(event) => setDetails((current) => ({ ...current, [field.key]: event.target.value }))} aria-invalid={Boolean(errors[field.key])} aria-describedby={errors[field.key] ? `booking-${field.key}-error` : undefined} className="h-12 rounded-xl" />
+              <Input id={`booking-${field.key}`} name={field.key} type={field.type} autoComplete={field.autoComplete} value={details[field.key]} onChange={(event) => setDetails((current) => ({ ...current, [field.key]: event.target.value }))} aria-invalid={Boolean(errors[field.key])} aria-describedby={errors[field.key] ? `booking-${field.key}-error` : undefined} className="h-12 rounded-xl text-base" />
               {errors[field.key] ? <p id={`booking-${field.key}-error`} className="text-sm text-red-600">{errors[field.key]}</p> : null}
             </div>
           ))}
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="booking-streetAddress">Street address</Label>
-            <Input id="booking-streetAddress" name="streetAddress" autoComplete="street-address" aria-invalid={Boolean(errors.streetAddress)} aria-describedby={errors.streetAddress ? "booking-streetAddress-error" : undefined} value={details.streetAddress} onChange={(event) => setDetails((current) => ({ ...current, streetAddress: event.target.value }))} className="h-12 rounded-xl" />
+            <Input id="booking-streetAddress" name="streetAddress" autoComplete="street-address" aria-invalid={Boolean(errors.streetAddress)} aria-describedby={errors.streetAddress ? "booking-streetAddress-error" : undefined} value={details.streetAddress} onChange={(event) => setDetails((current) => ({ ...current, streetAddress: event.target.value }))} className="h-12 rounded-xl text-base" />
             {errors.streetAddress ? <p id="booking-streetAddress-error" className="text-sm text-red-600">{errors.streetAddress}</p> : null}
           </div>
           <div className="space-y-2">
             <Label htmlFor="booking-city">City</Label>
-            <Input id="booking-city" name="city" autoComplete="address-level2" aria-invalid={Boolean(errors.city)} aria-describedby={errors.city ? "booking-city-error" : undefined} value={details.city} onChange={(event) => setDetails((current) => ({ ...current, city: event.target.value }))} className="h-12 rounded-xl" />
+            <Input id="booking-city" name="city" autoComplete="address-level2" aria-invalid={Boolean(errors.city)} aria-describedby={errors.city ? "booking-city-error" : undefined} value={details.city} onChange={(event) => setDetails((current) => ({ ...current, city: event.target.value }))} className="h-12 rounded-xl text-base" />
             {errors.city ? <p id="booking-city-error" className="text-sm text-red-600">{errors.city}</p> : null}
           </div>
           <div className="space-y-2">
             <Label htmlFor="booking-zipCode">ZIP code</Label>
-            <Input id="booking-zipCode" name="zipCode" autoComplete="postal-code" aria-invalid={Boolean(errors.zipCode)} aria-describedby={errors.zipCode ? "booking-zipCode-error" : undefined} value={details.zipCode} maxLength={5} inputMode="numeric" onChange={(event) => setDetails((current) => ({ ...current, zipCode: event.target.value.replace(/\D/g, "").slice(0, 5) }))} className="h-12 rounded-xl" />
+            <Input id="booking-zipCode" name="zipCode" autoComplete="postal-code" aria-invalid={Boolean(errors.zipCode)} aria-describedby={errors.zipCode ? "booking-zipCode-error" : undefined} value={details.zipCode} maxLength={5} inputMode="numeric" onChange={(event) => setDetails((current) => ({ ...current, zipCode: event.target.value.replace(/\D/g, "").slice(0, 5) }))} className="h-12 rounded-xl text-base" />
             {errors.zipCode ? <p id="booking-zipCode-error" className="text-sm text-red-600">{errors.zipCode}</p> : null}
           </div>
           <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="booking-notes">Special instructions / notes</Label>
+            <Label htmlFor="booking-notes">Parking or access notes (optional)</Label>
             <Textarea id="booking-notes" name="notes" value={details.notes} onChange={(event) => setDetails((current) => ({ ...current, notes: event.target.value }))} placeholder="Parking info, floor number, gate code, TV already unboxed, etc." className="min-h-[140px] rounded-2xl" />
           </div>
-          <div className="space-y-2 md:col-span-2">
+            <label className="md:col-span-2 flex items-start gap-3 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={details.transactionalSmsOptIn}
+                onChange={(event) => setDetails((current) => ({ ...current, transactionalSmsOptIn: event.target.checked }))}
+                className="mt-1"
+              />
+              <span>Text me appointment confirmations and reminders for this booking. Message/data rates may apply. Reply STOP to opt out.</span>
+            </label>
+          <details className="space-y-3 md:col-span-2" open={Boolean(details.birthday || details.emailMarketingOptIn || details.smsMarketingOptIn || details.birthdayPromoOptIn)}>
+            <summary className="cursor-pointer py-3 font-medium text-slate-700">Birthday and offers (optional)</summary>
+          <div className="space-y-2">
             <Label htmlFor="booking-birthday">Birthday</Label>
-            <Input id="booking-birthday" name="birthday" type="date" value={details.birthday} onChange={(event) => setDetails((current) => ({ ...current, birthday: event.target.value }))} className="h-12 rounded-xl" />
+            <Input id="booking-birthday" name="birthday" type="date" value={details.birthday} onChange={(event) => setDetails((current) => ({ ...current, birthday: event.target.value }))} className="h-12 rounded-xl text-base" />
             <p className="text-sm text-slate-500">Optional — used only for birthday offers if you opt in.</p>
           </div>
           <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
-            <p className="text-sm font-semibold text-slate-900">Optional offers and reminders</p>
+
             <label className="flex items-start gap-3 text-sm text-slate-700">
               <input
                 type="checkbox"
@@ -73,15 +99,7 @@ export default function BookingDetailsStep({ details, errors, setDetails, onBack
               />
               <span>Email me helpful reminders, seasonal offers, and Picture Perfect TV Install promotions.</span>
             </label>
-            <label className="flex items-start gap-3 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={details.transactionalSmsOptIn}
-                onChange={(event) => setDetails((current) => ({ ...current, transactionalSmsOptIn: event.target.checked }))}
-                className="mt-1"
-              />
-              <span>Text me appointment confirmations and reminders for this booking. Message/data rates may apply. Reply STOP to opt out.</span>
-            </label>
+
             <label className="flex items-start gap-3 text-sm text-slate-700">
               <input
                 type="checkbox"
@@ -102,10 +120,12 @@ export default function BookingDetailsStep({ details, errors, setDetails, onBack
             </label>
             <p className="text-xs text-slate-500">Transactional appointment texts are separate from marketing SMS consent.</p>
           </div>
+          </details>
         </div>
         <div className="mt-8 flex justify-end">
-          <Button className="h-12 rounded-2xl bg-blue-600 px-6 font-bold text-white hover:bg-blue-500" onClick={onContinue}>Continue</Button>
+          <Button className="h-12 rounded-2xl bg-blue-600 px-6 font-bold text-white hover:bg-blue-500" type="submit">Review appointment</Button>
         </div>
+        </form>
       </Card>
     </div>
   );
