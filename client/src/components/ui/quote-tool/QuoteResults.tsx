@@ -18,6 +18,36 @@ import QuotePackages from "@/components/ui/quote-tool/QuotePackages";
 type PaymentOptions = { labels: string[]; hostedCheckout: boolean; provider: string | null };
 const providerLabel = (provider: string | null) => provider === "stripe" ? "Stripe" : provider === "square" ? "Square" : "secure checkout";
 
+function ShareEstimate({ summary }: { summary: string }) {
+  const [notice, setNotice] = useState("");
+  async function share(native: boolean) {
+    setNotice("");
+    try {
+      if (native && navigator.share) {
+        await navigator.share({ text: summary });
+      } else {
+        await navigator.clipboard.writeText(summary);
+        setNotice("Estimate copied.");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      setNotice("Select the estimate above to copy it manually.");
+    }
+  }
+  return (
+    <details className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-slate-900">
+      <summary className="cursor-pointer py-2 text-base font-bold">Save or share this estimate</summary>
+      <p className="my-3 select-text whitespace-pre-line">{summary}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => void share(false)}>Copy estimate</Button>
+        {typeof navigator !== "undefined" && typeof navigator.share === "function" &&
+          <Button type="button" variant="outline" onClick={() => void share(true)}>Share estimate</Button>}
+      </div>
+      <p role="status">{notice}</p>
+    </details>
+  );
+}
+
 function PaymentPanel({ paymentOptions }: { paymentOptions: PaymentOptions }) {
   return (
     <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
@@ -83,6 +113,21 @@ export default function QuoteResults() {
   // Issue #35: never render a $0 review-only quote as a price, and never
   // present a partial total as the whole price.
   const displayState = quoteDisplayState(quote);
+  const summary = [
+    "Picture Perfect TV Installation",
+    displayState === "review-only" ? "Custom quote required. No total yet."
+      : displayState === "partial" ? "Priced items only: " + formatPrice(quote.total) + ". Additional work needs review."
+      : "Estimated total: " + formatPrice(quote.total),
+    ...reviewGroups.flatMap(group => [
+      group.title,
+      ...group.items.map(item => " - " + item.name + (item.lineTotal && displayState !== "review-only"
+        ? " (" + (item.lineTotal < 0 ? "-" : "") + formatPrice(Math.abs(item.lineTotal)) + ")" : "")),
+    ]),
+    quote.discount > 0 && displayState !== "review-only" && "Discount: -" + formatPrice(quote.discount),
+    quote.travelFee !== "out_of_range" && quote.travelFee > 0 && displayState !== "review-only" && "Travel: " + formatPrice(quote.travelFee),
+    "No appointment booked or payment taken.",
+    "pptvinstall.com | 404-702-4748",
+  ].filter(Boolean).join("\n");
 
   return (
     <motion.div
@@ -308,6 +353,7 @@ export default function QuoteResults() {
           </Button>
         ) : null}
       </div>
+      <ShareEstimate key={summary} summary={summary} />
     </motion.div>
   );
 }
