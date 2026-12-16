@@ -6,6 +6,7 @@ import path from "node:path";
 import express from "express";
 import type { Server } from "node:http";
 import { serveStaticFrom } from "../../server/static";
+import { installBrowserSecurityHeaders } from "../../server/securityHeaders";
 
 let directory: string;
 let server: Server;
@@ -22,6 +23,8 @@ before(async () => {
     writeFile(path.join(directory, "clip.mp4"), "mp4"),
   ]);
   const app = express();
+  installBrowserSecurityHeaders(app);
+  app.get("/api/security-test", (_req, res) => res.json({ ok: true }));
   serveStaticFrom(app, directory);
   server = await new Promise<Server>((resolve) => {
     const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
@@ -75,5 +78,18 @@ test("owner and customer-token pages send privacy and indexing headers before Ja
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
     assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  }
+});
+
+
+test("security headers protect documents, API responses and missing assets", async () => {
+  for (const route of ["/", "/admin", "/api/security-test", "/assets/missing.js"]) {
+    const response = await fetch(base + route);
+    assert.equal(response.headers.get("x-frame-options"), "DENY", route);
+    assert.match(response.headers.get("content-security-policy") || "", /frame-ancestors 'none'/);
+    assert.match(response.headers.get("content-security-policy") || "", /object-src 'none'/);
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("x-powered-by"), null);
+    assert.equal(response.headers.get("referrer-policy"), route === "/admin" ? "no-referrer" : "strict-origin-when-cross-origin");
   }
 });
