@@ -15,6 +15,16 @@ import { createNotFoundRecorder } from "./notFoundDiagnostics";
 assertSafeBoot();
 
 const app = express();
+app.disable("x-powered-by");
+
+// Apply baseline browser security headers before API and static routes.
+app.use((_req, res, next) => {
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 
 // Render terminates HTTPS and forwards traffic through a single proxy hop.
 // Trust exactly that hop so req.ip and express-rate-limit see the real client IP.
