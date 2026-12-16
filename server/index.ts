@@ -1,3 +1,4 @@
+import { installBrowserSecurityHeaders } from "./securityHeaders";
 import "./env";
 import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
@@ -15,6 +16,7 @@ import { createNotFoundRecorder } from "./notFoundDiagnostics";
 assertSafeBoot();
 
 const app = express();
+installBrowserSecurityHeaders(app);
 
 // Render terminates HTTPS and forwards traffic through a single proxy hop.
 // Trust exactly that hop so req.ip and express-rate-limit see the real client IP.
