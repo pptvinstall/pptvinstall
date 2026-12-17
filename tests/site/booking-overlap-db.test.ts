@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createTestDb } from "../jobos/pg.ts";
 
-process.env.DATABASE_URL ||= "postgres://test:test@localhost/test";
+process.env.DATABASE_URL ||= "postgres://localhost/test";
 
 // The real storage code against a real Postgres engine (in memory).
 test("overlapping jobs are refused in the database, and existing bookings never move", async () => {
