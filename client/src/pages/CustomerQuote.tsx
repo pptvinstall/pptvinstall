@@ -92,9 +92,7 @@ export default function CustomerQuotePage() {
                 <p className="text-xs font-bold uppercase tracking-wide text-green-800">Secure online checkout: {providerLabel(paymentOptions.provider)}</p>
                 <p className="mt-1 text-xs leading-5 text-green-900">When your invoice is ready, card and eligible wallet payments open on the provider's secure page. PPTVInstall never receives your raw card number.</p>
               </div>
-            ) : (
-              <p className="mt-2 text-xs text-slate-500">Cash, Zelle and Apple Pay are available. Secure card checkout appears once the hosted payment provider is connected.</p>
-            )}
+            ) : null}
           </div>
           {data.view.requiresReview ? <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Some details will be confirmed before work begins. Anything unusual is discussed with you first.</p> : null}
           {data.view.notes.map((n) => <p key={n} className="text-xs text-slate-500">{n}</p>)}
