@@ -19,3 +19,12 @@ export function bookingNeedsReview(pricingBreakdown: unknown): boolean {
     ),
   );
 }
+
+/** True when a quote has its promo taken off more than once. Such a booking is refused. */
+export function promoAppliedTwice(pricingBreakdown: unknown): boolean {
+  if (typeof pricingBreakdown !== "string") return false;
+  let data: any;
+  try { data = JSON.parse(pricingBreakdown); } catch { return false; }
+  const groups = Array.isArray(data?.quoteGroups) ? data.quoteGroups : [];
+  return groups.filter((group: any) => group?.title === "Promo code").flatMap((group: any) => group.items ?? []).length > 1;
+}

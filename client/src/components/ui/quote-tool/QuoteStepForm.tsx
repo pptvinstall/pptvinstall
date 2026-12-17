@@ -1,6 +1,6 @@
 import MountDiagram from "@/components/pricing/MountDiagram";
-import { priceReasons, tierPriceLabel, tvPriceTiers, tvTierForInches } from "@/data/tv-prices";
-import { useEffect, useState } from "react";
+import { priceReasons, tierPriceLabel, tvPriceTiers } from "@/data/tv-prices";
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
@@ -20,6 +20,7 @@ import {
   type CameraConfig,
   type CameraType,
   type MountType,
+  type TVConfig,
   type TvSizeChoice,
   type WallType,
 } from "@/lib/quote-calculator";
@@ -44,66 +45,9 @@ import {
   extractZipFromDescription,
   isValidFiveDigitZip,
 } from "@/components/ui/quote-tool/shared";
+import PhotoPicker from "@/components/ui/quote-tool/PhotoPicker";
 import { SelectorButton, ToggleCard } from "@/components/ui/quote-tool/QuoteComponents";
 import { useQuoteContext } from "@/components/ui/quote-tool/useQuoteState";
-
-/**
- * Issue #35 numeric-input fix: the exact-inches field keeps the RAW string
- * while the customer is typing and only parses/commits on blur. The old
- * controlled input converted every keystroke immediately and nulled any
- * intermediate value below 19, so typing "98" reset the field on the "9".
- */
-function ExactInchesInput({
-  value,
-  onCommit,
-}: {
-  value: number | null | undefined;
-  onCommit: (inches: number | null) => void;
-}) {
-  const [raw, setRaw] = useState<string>(value != null ? String(value) : "");
-  const [invalid, setInvalid] = useState(false);
-
-  // Keep the field in sync when the committed value changes from elsewhere
-  // (e.g. switching TV tabs reuses this component instance).
-  useEffect(() => {
-    setRaw(value != null ? String(value) : "");
-    setInvalid(false);
-  }, [value]);
-
-  return (
-    <div className="space-y-1">
-      <Input
-        value={raw}
-        inputMode="numeric"
-        placeholder='e.g. 65, 75, 85, 98'
-        aria-invalid={invalid}
-        className="h-12 rounded-xl bg-white"
-        onChange={(event) => {
-          setRaw(event.target.value.replace(/\D/g, "").slice(0, 3));
-          setInvalid(false);
-        }}
-        onBlur={() => {
-          const digits = raw.trim();
-          if (!digits) {
-            onCommit(null);
-            setInvalid(false);
-            return;
-          }
-          const inches = Number(digits);
-          if (Number.isInteger(inches) && inches >= 19 && inches <= 120) {
-            onCommit(inches);
-            setInvalid(false);
-          } else {
-            // Out-of-range entry: revert to the committed value, never commit garbage.
-            setRaw(value != null ? String(value) : "");
-            setInvalid(true);
-          }
-        }}
-      />
-      {invalid ? <p className="text-xs font-medium text-red-600">Enter a size between 19 and 120 inches.</p> : null}
-    </div>
-  );
-}
 
 export default function QuoteStepForm() {
   const {
@@ -153,6 +97,12 @@ export default function QuoteStepForm() {
     handleNarrativeQuote,
     toggleRecording,
     step,
+    photos,
+    setPhoto,
+    savedQuote,
+    resumeSaved,
+    dropSaved,
+    resumeMessage,
   } = useQuoteContext();
 
   // Extras start closed so phones see the TV questions and the ZIP box first.
@@ -166,6 +116,9 @@ export default function QuoteStepForm() {
     formState.handymanMinutes > 0 ||
     standaloneServices.sharedUnmountCount > 0;
   const [extrasOpen, setExtrasOpen] = useState(extrasSelected);
+
+  const updateTv = (id: string, change: Partial<TVConfig>) =>
+    setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === id ? { ...item, ...change } : item)) }));
 
   const submitFormQuote = () => {
     if (!isZipValid) {
@@ -190,6 +143,17 @@ export default function QuoteStepForm() {
           exit={{ opacity: 0, y: -12 }}
           className="space-y-6 p-5 md:p-8"
         >
+          {savedQuote ? (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4" data-testid="resume-banner">
+              <p className="font-bold text-blue-950">Pick up where you left off?</p>
+              <div className="mt-3 flex gap-2">
+                <Button type="button" className="h-11 flex-1 rounded-xl bg-blue-600 font-bold text-white hover:bg-blue-500" onClick={resumeSaved}>Open my quote</Button>
+                <Button type="button" variant="outline" className="h-11 flex-1 rounded-xl bg-white" onClick={dropSaved}>Start new</Button>
+              </div>
+            </div>
+          ) : resumeMessage ? (
+            <p role="status" className="rounded-2xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-900">{resumeMessage}</p>
+          ) : null}
           <Tabs value={mode} onValueChange={(value) => setMode(value as typeof mode)} className="w-full">
             <TabsList data-quote-tabs="true" className="grid h-auto w-full grid-cols-3 gap-2 rounded-3xl bg-slate-100 p-2">
               <TabsTrigger value="form" className="rounded-2xl px-4 py-3 text-sm font-semibold data-[state=active]:bg-blue-600 data-[state=active]:text-white">
@@ -277,85 +241,49 @@ export default function QuoteStepForm() {
                         <div className={cn("rounded-[28px] border border-slate-200 border-l-4 bg-slate-50 p-5 md:p-6", tvAccentClasses[index] ?? "border-l-blue-500")}>
                           <div className="space-y-6">
                             <section className="space-y-3">
-                              <p className="text-sm font-semibold text-slate-900">TV Size</p>
-                              <div className="grid grid-cols-2 gap-3">
-                                <SelectorButton
-                                  selected={tv.size === "32-55"}
-                                  onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, size: "32-55", sizeChoice: null } : item)) }))}
-                                >
-                                  32"-55"
-                                </SelectorButton>
-                                <SelectorButton
-                                  selected={tv.size === "56+"}
-                                  onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, size: "56+" } : item)) }))}
-                                >
-                                  56"+
-                                </SelectorButton>
+                              <p className="text-sm font-semibold text-slate-900">TV size</p>
+                              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:gap-3">
+                                {([
+                                  { value: "32-55", label: 'Up to 55"', price: tierPriceLabel(tvPriceTiers[0]!, tv.location) },
+                                  ...tvPriceTiers.map((tier) => ({ value: tier.range, label: tier.range === "56-85" ? '56–85"' : tier.label, price: tierPriceLabel(tier, tv.location) })),
+                                  { value: "unsure", label: "Not sure", price: "We'll confirm" },
+                                ] as { value: "32-55" | TvSizeChoice; label: string; price: string }[]).map((option) => (
+                                  <SelectorButton
+                                    key={option.value}
+                                    selected={option.value === "32-55" ? tv.size === "32-55" : tv.size === "56+" && tv.sizeChoice === option.value}
+                                    onClick={() => updateTv(tv.id, option.value === "32-55" ? { size: "32-55", sizeChoice: null, exactInches: null } : { size: "56+", sizeChoice: option.value, exactInches: null })}
+                                  >
+                                    <div>{option.label}</div>
+                                    <div className="mt-0.5 text-sm font-bold">{option.price}</div>
+                                  </SelectorButton>
+                                ))}
                               </div>
-                              {tv.size === "56+" ? (
-                                <div className="space-y-3">
-                                  <div className="space-y-2">
-                                    <p className="text-sm font-semibold text-slate-900">Which range is it in?</p>
-                                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 md:gap-3">
-                                      {([
-                                        ...tvPriceTiers.map((tier) => ({ value: tier.range, label: tier.range === "56-85" ? '56–85"' : tier.range === "99+" ? '99"+' : tier.label, price: tierPriceLabel(tier, tv.location) })),
-                                        { value: "unsure", label: "Not sure", price: "" },
-                                      ] as { value: TvSizeChoice; label: string; price: string }[]).map((option) => (
-                                        <SelectorButton
-                                          key={option.value}
-                                          selected={tv.sizeChoice === option.value}
-                                          onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, sizeChoice: option.value, exactInches: null } : item)) }))}
-                                        >
-                                          <div>{option.label}</div>
-                                          {option.price ? <div className="mt-0.5 text-sm font-bold">{option.price}</div> : null}
-                                        </SelectorButton>
-                                      ))}
-                                    </div>
-                                    {tv.sizeChoice == null && typeof tv.exactInches !== "number" ? (
-                                      <p className="text-xs font-medium text-amber-700">Pick a size so we can price this TV.</p>
-                                    ) : null}
+                              {tv.size === "56+" && tv.sizeChoice === "unsure" ? (
+                                <p className="text-sm text-slate-600">No problem. Measure corner to corner or check the box if you can. We&apos;ll confirm the size with you first.</p>
+                              ) : null}
+                              {tv.size === "56+" && (isOversizeTv(tv) || tv.model) ? (
+                                <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+                                  <div>
+                                    <label htmlFor={`model-${tv.id}`} className="text-sm font-semibold text-slate-900">TV model number</label>
+                                    {isOversizeTv(tv) ? <p className="mt-1 text-sm text-slate-600">{priceReasons.largeTv} We check the weight and mount before we book you in. Pick one:</p> : null}
                                   </div>
-                                  <div className="grid gap-3 sm:grid-cols-2">
-                                    <div className="space-y-2">
-                                      <label className="text-sm font-semibold text-slate-900">Exact size in inches (optional)</label>
-                                      <ExactInchesInput
-                                        value={tv.exactInches ?? null}
-                                        onCommit={(inches) => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, exactInches: inches, sizeChoice: inches !== null && inches >= 56 ? tvTierForInches(inches).range : item.sizeChoice } : item)) }))}
-                                      />
-                                    </div>
-                                    <div className="space-y-2">
-                                      <label className="text-sm font-semibold text-slate-900">{isOversizeTv(tv) ? "TV model number *" : "TV model (optional)"}</label>
-                                      <Input
-                                        value={tv.model ?? ""}
-                                        maxLength={120}
-                                        placeholder="e.g. Samsung QN90C 98&quot;"
-                                        className="h-12 rounded-xl bg-white"
-                                        onChange={(event) => {
-                                          const model = event.target.value;
-                                          setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, model } : item)) }));
-                                        }}
-                                      />
-                                    </div>
-                                    {isOversizeTv(tv) ? (
-                                      <Alert className="border-amber-200 bg-amber-50 text-amber-900 sm:col-span-2">
-                                        <AlertCircle className="h-4 w-4" />
-                                        <AlertTitle>We check large TVs before booking</AlertTitle>
-                                        <AlertDescription>
-                                          {priceReasons.largeTv} We use your model number to check the weight and mount. It&apos;s on the box or the back of the TV. Don&apos;t have the TV yet? Type &quot;not yet&quot;.
-                                        </AlertDescription>
-                                      </Alert>
-                                    ) : tv.sizeChoice === "unsure" ? (
-                                      <Alert className="border-blue-200 bg-blue-50 text-blue-900 sm:col-span-2">
-                                        <AlertCircle className="h-4 w-4" />
-                                        <AlertTitle>No problem — we&apos;ll confirm the size</AlertTitle>
-                                        <AlertDescription>
-                                          Measure corner to corner, or check the box. The price depends on the size, so we&apos;ll confirm it with you first.
-                                        </AlertDescription>
-                                      </Alert>
-                                    ) : (
-                                      <p className="text-xs text-slate-500 sm:col-span-2">Your exact size helps us check that your mount fits.</p>
-                                    )}
-                                  </div>
+                                  <Input
+                                    id={`model-${tv.id}`}
+                                    value={tv.model ?? ""}
+                                    maxLength={120}
+                                    placeholder="Type it, e.g. QN98Q80C"
+                                    className="h-12 rounded-xl bg-white"
+                                    onChange={(event) => updateTv(tv.id, { model: event.target.value, modelUnknown: false })}
+                                  />
+                                  {isOversizeTv(tv) ? (
+                                    <>
+                                      <PhotoPicker id={`sticker-${tv.id}`} label="Add a photo of the sticker" photo={photos[tv.id]} onChange={(photo) => setPhoto(tv.id, photo)} />
+                                      <SelectorButton selected={tv.modelUnknown === true} className="w-full" onClick={() => updateTv(tv.id, { modelUnknown: !tv.modelUnknown, model: "" })}>
+                                        I don&apos;t know my model number
+                                      </SelectorButton>
+                                      <p className="text-xs text-slate-500">The sticker is on the back of the TV or on the box.</p>
+                                    </>
+                                  ) : null}
                                 </div>
                               ) : null}
                             </section>
@@ -430,7 +358,7 @@ export default function QuoteStepForm() {
                                 </SelectorButton>
                               </div>
                               {!tv.hasMount && isOversizeTv(tv) ? (
-                                <p className="text-sm text-slate-600">We&apos;ll pick a mount rated for your TV&apos;s weight and send you its price.</p>
+                                <p className="text-sm text-slate-600">We&apos;ll pick a heavy-duty mount rated for your TV&apos;s weight. They start at {formatPrice(pricingData.tvMounts.heavyDuty.price)}. We confirm the exact price first.</p>
                               ) : !tv.hasMount ? (
                                 <div className="grid grid-cols-3 gap-2 md:gap-3">
                                   {(["fixed", "tilting", "fullMotion"] as MountType[]).map((mountType) => (
@@ -453,7 +381,7 @@ export default function QuoteStepForm() {
                             </section>
 
                             <section className="space-y-3">
-                              <p className="text-sm font-semibold text-slate-900">Wire concealment for this TV?</p>
+                              <p className="text-sm font-semibold text-slate-900">What about the cords?</p>
                               {tv.location === "fireplace" ? (
                                 <Alert className="border-amber-200 bg-amber-50 text-amber-900">
                                   <AlertCircle className="h-4 w-4" />
@@ -463,19 +391,18 @@ export default function QuoteStepForm() {
                                   </AlertDescription>
                                 </Alert>
                               ) : null}
-                              <div className="grid grid-cols-2 gap-3">
-                                <SelectorButton
-                                  selected={!tv.wireConcealment}
-                                  onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, wireConcealment: false, outletDistance: null } : item)) }))}
-                                >
-                                  No thanks
-                                </SelectorButton>
-                                <SelectorButton
-                                  selected={tv.wireConcealment}
-                                  onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, wireConcealment: true } : item)) }))}
-                                >
-                                  Yes - hide my wires (+{formatPrice(pricingData.wireConcealment.standard.price)})
-                                </SelectorButton>
+                              <div className="grid gap-2 sm:grid-cols-3 md:gap-3">
+                                {[
+                                  { key: "basic", label: "Basic cleanup", price: "Included", text: "Cords tied neatly. Still visible.", on: !tv.wireConcealment && !tv.cableCover, next: { wireConcealment: false, cableCover: false, outletDistance: null } },
+                                  { key: "cover", label: "Cable cover", price: "Custom quote", text: "A slim cover on the wall hides the cords.", on: !tv.wireConcealment && tv.cableCover === true, next: { wireConcealment: false, cableCover: true, outletDistance: null } },
+                                  { key: "outlet", label: "Outlet behind the TV", price: tv.location === "fireplace" ? "Custom quote" : `+${formatPrice(pricingData.wireConcealment.standard.price)}`, text: "Power behind the TV. No cords hanging down.", on: tv.wireConcealment, next: { wireConcealment: true, cableCover: false } },
+                                ].map((option) => (
+                                  <SelectorButton key={option.key} selected={option.on} className="text-left" onClick={() => updateTv(tv.id, option.next)}>
+                                    <div>{option.label}</div>
+                                    <div className="text-sm font-bold">{option.price}</div>
+                                    <div className="mt-1 text-xs font-medium opacity-80">{option.text}</div>
+                                  </SelectorButton>
+                                ))}
                               </div>
                               {tv.wireConcealment && tv.location !== "fireplace" ? (
                                 <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">

@@ -60,7 +60,7 @@ export function buildAiQuotePrompt(message: string): string {
     "Use ONLY the canonical fixed-price data and policy rules below as the source of truth.",
     "Return ONLY valid JSON. No markdown. No preamble.",
     "Return this exact schema:",
-    '{"groups":[{"title":"string","subtitle":"optional string","items":[{"name":"string","price":0,"qty":1,"lineTotal":0,"isDiscount":false}],"subtotal":0}],"subtotal":0,"discount":0,"total":0,"summary":"string","flags":["string"],"followUp":"optional string","scope":{"form":{"tvs":[{"size":"32-55 or 56+","sizeChoice":null,"exactInches":null,"model":null,"wallType":"drywall","location":"standard","hasMount":true,"mountType":null,"wireConcealment":false,"outletDistance":null,"unmounting":false}],"cameras":[],"doorbell":false,"doorbellBrand":"","soundbar":false,"surroundSound":false,"floodlight":false,"handymanMinutes":0,"zipCode":""},"standalone":{"removalCount":0,"troubleshootingMinutes":0,"wireManagementLocations":0,"deviceSetup":false,"sharedUnmountCount":0}}}',
+    '{"groups":[{"title":"string","subtitle":"optional string","items":[{"name":"string","price":0,"qty":1,"lineTotal":0,"isDiscount":false}],"subtotal":0}],"subtotal":0,"discount":0,"total":0,"summary":"string","flags":["string"],"followUp":"optional string","scope":{"form":{"tvs":[{"size":"32-55 or 56+","sizeChoice":null,"exactInches":null,"model":null,"wallType":"drywall","location":"standard","hasMount":true,"mountType":null,"wireConcealment":false,"cableCover":false,"outletDistance":null,"unmounting":false}],"cameras":[],"doorbell":false,"doorbellBrand":"","soundbar":false,"surroundSound":false,"floodlight":false,"handymanMinutes":0,"zipCode":""},"standalone":{"removalCount":0,"troubleshootingMinutes":0,"wireManagementLocations":0,"deviceSetup":false,"sharedUnmountCount":0}}}',
     "The scope object is a factual extraction of the job for our deterministic pricing engine — it must contain ONLY facts the customer stated, never prices. Use the defaults shown for anything the customer did not specify. size is \"56+\" when the TV is 56 inches or larger, otherwise \"32-55\". exactInches is the exact diagonal when the customer gave one, else null. model is the exact model text when given, else null. hasMount is true unless the customer needs us to supply a mount; mountType is the requested mount type (fixed, tilting, or fullMotion) when we supply it, else null. outletDistance is \"near\" or \"far\" only when the customer clearly described the outlet distance, else null.",
     "Use TV groups plus one Shared Services group whenever appropriate.",
     "Evaluate wall type, fireplace risk, and wire concealment per TV group, not globally across the whole job.",
@@ -94,8 +94,10 @@ export function buildAiQuotePrompt(message: string): string {
     `Fixed-price condition: fireplace placement starts at $${pricingData.tvMounting.fireplace.price} for the base fireplace mounting path before any separately confirmed extra scope (firm on drywall; a starting price on brick/stone, confirmed after photo review).`,
     `Fixed-price condition: brick/stone add-on is $${pricingData.tvMounting.nonDrywall.price}; high-rise/steel-stud working add-on is $${pricingData.tvMounting.highRise.price} when the job remains within normal scope.`,
     `Fixed-price service: outlet behind TV / clean-cord setup is $${pricingData.wireConcealment.standard.price}.`,
+    "Cords: basic cable cleanup is free with every mount. A cord cover or raceway on the wall is a custom quote: set cableCover true in the scope and leave wireConcealment false. Set wireConcealment true only when the customer wants cords hidden behind the TV or an outlet added.",
     `Fixed-price service: TV unmounting/removal only is $${pricingData.otherServices.tvUnmounting.price} per TV.`,
     `PPTV-supplied mount add-ons: fixed 32–55 $${pricingData.tvMounts.fixedSmall.price}, tilt 32–55 $${pricingData.tvMounts.tiltingSmall.price}, full motion 32–55 $${pricingData.tvMounts.fullMotionSmall.price}, fixed 56+ $${pricingData.tvMounts.fixedBig.price}, tilt 56+ $${pricingData.tvMounts.tiltingBig.price}, full motion 56+ $${pricingData.tvMounts.fullMotionBig.price}.`,
+    `TVs 86 inches and up need a heavy-duty mount, from $${pricingData.tvMounts.heavyDuty.price}, confirmed after the weight check. Pull-down mounts are a custom quote. Never use the smaller mount prices for a TV 86 inches or larger.`,
     `Customer request: ${message}`,
   ].join("\n");
 }
@@ -227,6 +229,7 @@ export function summarizeRequestedScope(parsed: Record<string, unknown>): Record
         location: tv.location === "fireplace" ? "fireplace" : "standard",
         hasMount: typeof tv.hasMount === "boolean" ? tv.hasMount : undefined,
         wireConcealment: tv.wireConcealment === true,
+        cableCover: tv.cableCover === true && tv.wireConcealment !== true,
         unmounting: tv.unmounting === true,
       };
     }),
@@ -343,6 +346,7 @@ export function applyDeterministicPricing(content: string): string {
         hasMount: tv.hasMount !== false,
         mountType: tv.mountType === "fixed" || tv.mountType === "tilting" || tv.mountType === "fullMotion" ? tv.mountType : null,
         wireConcealment: tv.wireConcealment === true,
+        cableCover: tv.cableCover === true && tv.wireConcealment !== true,
         outletDistance: tv.outletDistance === "near" || tv.outletDistance === "far" ? tv.outletDistance : null,
         unmounting: tv.unmounting === true,
       };

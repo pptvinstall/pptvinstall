@@ -19,6 +19,8 @@ const tvSchema = z
     hasMount: z.boolean(),
     mountType: z.enum(["fixed", "tilting", "fullMotion"]).nullable(),
     wireConcealment: z.boolean(),
+    cableCover: z.boolean().optional(),
+    modelUnknown: z.boolean().optional(),
     outletDistance: z.enum(["near", "far"]).nullable(),
     unmounting: z.boolean(),
     /** Explicit 56"+ size-range answer (Issue #35 size gate): "86+" is oversize, "unsure" routes to review. */
@@ -160,6 +162,7 @@ export function publicRequestToScope(req: Pick<PublicQuoteRequest, "form" | "sta
     wire: "visible",
     // Concealment in the public tool is the outlet / clean-cord kit; a far outlet stays an outlet job with a question.
     power: tv.wireConcealment ? "outlet" : "existing",
+    ...(tv.cableCover && !tv.wireConcealment ? { wire: "raceway" as const } : {}),
     removal: { tvRemoval: tv.unmounting, mountRemoval: false, remount: false },
     };
   });

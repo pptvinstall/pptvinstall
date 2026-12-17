@@ -5,7 +5,8 @@ import {
   type InsertBooking,
 } from "@shared/schema";
 import { and, desc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
-import { groupTakenSlotsByDate } from "./bookingAvailability";
+import { groupBookingsByDate } from "./bookingAvailability";
+import { savedBlockMinutes, startFits } from "@shared/schedule";
 import type { IStorage } from "./storage";
 
 export class DatabaseStorage implements IStorage {
@@ -53,28 +54,26 @@ export class DatabaseStorage implements IStorage {
 
   async createBookingIfAvailable(insertBooking: InsertBooking): Promise<Booking | null> {
     return db.transaction(async (tx) => {
-      // Serialize only attempts for this exact date/time. The transaction-scoped
+      // Jobs have different lengths, so serialize every attempt for the same day. The transaction-scoped
       // advisory lock is released automatically on commit/rollback.
       await tx.execute(
         sql`select pg_advisory_xact_lock(
           hashtext(${insertBooking.preferredDate}),
-          hashtext(${insertBooking.appointmentTime})
+          hashtext('pptv-day')
         )`,
       );
 
-      const [existing] = await tx
-        .select({ id: bookings.id })
+      const sameDay = await tx
+        .select({ appointmentTime: bookings.appointmentTime, pricingBreakdown: bookings.pricingBreakdown })
         .from(bookings)
         .where(
           and(
             eq(bookings.preferredDate, insertBooking.preferredDate),
-            eq(bookings.appointmentTime, insertBooking.appointmentTime),
             or(isNull(bookings.status), ne(bookings.status, "cancelled")),
           ),
-        )
-        .limit(1);
+        );
 
-      if (existing) return null;
+      if (!startFits(insertBooking.appointmentTime, savedBlockMinutes(insertBooking.pricingBreakdown), sameDay)) return null;
 
       const [row] = await tx
         .insert(bookings)
@@ -121,24 +120,29 @@ export class DatabaseStorage implements IStorage {
       await tx.execute(
         sql`select pg_advisory_xact_lock(
           hashtext(${preferredDate}),
-          hashtext(${appointmentTime})
+          hashtext('pptv-day')
         )`,
       );
 
-      const [conflict] = await tx
-        .select({ id: bookings.id })
+      const [current] = await tx
+        .select({ pricingBreakdown: bookings.pricingBreakdown })
+        .from(bookings)
+        .where(eq(bookings.id, id))
+        .limit(1);
+      if (!current) throw new Error(`Booking #${id} not found`);
+
+      const sameDay = await tx
+        .select({ appointmentTime: bookings.appointmentTime, pricingBreakdown: bookings.pricingBreakdown })
         .from(bookings)
         .where(
           and(
             ne(bookings.id, id),
             eq(bookings.preferredDate, preferredDate),
-            eq(bookings.appointmentTime, appointmentTime),
             or(isNull(bookings.status), ne(bookings.status, "cancelled")),
           ),
-        )
-        .limit(1);
+        );
 
-      if (conflict) return null;
+      if (!startFits(appointmentTime, savedBlockMinutes(current.pricingBreakdown), sameDay)) return null;
 
       const [row] = await tx
         .update(bookings)
@@ -169,9 +173,9 @@ export class DatabaseStorage implements IStorage {
     return rows.map((row) => this.toBooking(row));
   }
 
-  async getTakenSlotsByDateRange(startDate: string, endDate: string) {
+  async getBookingsByDateRange(startDate: string, endDate: string) {
     const rows = await db
-      .select({ preferredDate: bookings.preferredDate, appointmentTime: bookings.appointmentTime })
+      .select({ preferredDate: bookings.preferredDate, appointmentTime: bookings.appointmentTime, pricingBreakdown: bookings.pricingBreakdown })
       .from(bookings)
       .where(and(
         gte(bookings.preferredDate, startDate),
@@ -179,7 +183,7 @@ export class DatabaseStorage implements IStorage {
         or(isNull(bookings.status), ne(bookings.status, "cancelled")),
       ));
 
-    return groupTakenSlotsByDate(rows);
+    return groupBookingsByDate(rows);
   }
 
   async updateBooking(id: number, updates: Partial<Booking>): Promise<Booking> {

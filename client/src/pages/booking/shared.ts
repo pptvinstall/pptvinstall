@@ -1,6 +1,7 @@
 import { addDays, format } from "date-fns";
 
 import { pricingData } from "@/data/pricing-data";
+import { startsForDate } from "@shared/schedule";
 
 export type QuoteItem = { name: string; lineTotal: number; qty?: number };
 export type QuoteGroup = { title: string; items: QuoteItem[] };
@@ -37,17 +38,14 @@ export type QuickDetails = {
 };
 
 export const QUOTE_KEY = "pptvinstall_pending_quote";
-export const WEEKDAY_SLOTS = ["5:30 PM", "6:00 PM", "6:30 PM", "7:00 PM"];
-export const WEEKEND_SLOTS = (() => {
-  const slots: string[] = [];
-  for (let hour = 11; hour <= 19; hour += 1) {
-    slots.push(format(new Date(2026, 0, 1, hour, 0), "h:mm a"));
-    if (hour < 19) {
-      slots.push(format(new Date(2026, 0, 1, hour, 30), "h:mm a"));
-    }
-  }
-  return slots;
-})();
+
+/** Extra work a customer can ask about while booking. We price it before doing it. */
+export const EXTRA_SERVICES = ["Hide the cords", "Soundbar", "Take down an old TV", "Another TV", "Camera or doorbell", "Streaming or remote setup"];
+
+/** Adds the extras to the notes so they reach every email and the calendar. */
+export function notesWithExtras(notes: string, extras: string[]): string {
+  return [notes.trim(), extras.length ? `Also wants a price for: ${extras.join(", ")}.` : ""].filter(Boolean).join("\n");
+}
 
 export const ENTRY_CARDS = [
   { id: "mount_one" as const, icon: "📺", title: "Mount 1 TV", subtitle: `Starting at $${pricingData.tvMounting.standard.price}` },
@@ -96,7 +94,7 @@ export function parseSlotTime(date: Date, slot: string): Date {
 }
 
 export function getAllSlots(date: Date): string[] {
-  return date.getDay() === 0 || date.getDay() === 6 ? WEEKEND_SLOTS : WEEKDAY_SLOTS;
+  return startsForDate(format(date, "yyyy-MM-dd"));
 }
 
 export function getAvailableSlots(date: Date, bookedSlots: string[]): string[] {

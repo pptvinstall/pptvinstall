@@ -1,9 +1,10 @@
-export type MountKind = "fixed" | "tilting" | "fullMotion" | "pullDown";
+export type MountKind = "fixed" | "tilting" | "fullMotion" | "heavyDuty" | "pullDown";
 
 const LABEL: Record<MountKind, string> = {
   fixed: "Side view: the TV sits flat and close to the wall",
   tilting: "Side view: the top of the TV tips away from the wall so the screen angles down",
   fullMotion: "Top view: the TV pulls out from the wall on an arm and turns left or right",
+  heavyDuty: "Side view: a thick steel bracket with extra bolts holds a tall TV close to the wall",
   pullDown: "Side view: the TV pulls out and down in front of a fireplace to eye level",
 };
 
@@ -37,6 +38,13 @@ export default function MountDiagram({ kind, className }: { kind: MountKind; cla
             <>
               <rect x="40" y="42" width="6" height="28" className="fill-slate-500" />
               <rect x="46" y="22" width="8" height="68" rx="2" className={tv} />
+            </>
+          ) : null}
+          {kind === "heavyDuty" ? (
+            <>
+              <rect x="40" y="30" width="12" height="56" className="fill-slate-500" />
+              {[38, 52, 66, 80].map((y) => <rect key={y} x="24" y={y - 2} width="18" height="4" className="fill-slate-600" />)}
+              <rect x="52" y="10" width="11" height="96" rx="2" className={tv} />
             </>
           ) : null}
           {kind === "tilting" ? (

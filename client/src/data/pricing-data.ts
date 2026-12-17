@@ -51,7 +51,7 @@ export const pricingData = {
     },
     tiltingSmall: {
       name: "Tilting Mount (32\"-55\")",
-      price: 40,
+      price: 50,
       description: "Tilting TV mount for TVs between 32\" and 55\"."
     },
     tiltingBig: {
@@ -61,13 +61,25 @@ export const pricingData = {
     },
     fullMotionSmall: {
       name: "Full Motion Mount (32\"-55\")",
-      price: 60,
+      price: 75,
       description: "Full motion (articulating) TV mount for TVs between 32\" and 55\"."
     },
     fullMotionBig: {
       name: "Full Motion Mount (56\"+)",
       price: 80,
       description: "Full motion (articulating) TV mount for TVs 56\" and larger."
+    },
+    heavyDuty: {
+      name: "Heavy-Duty Mount for a Large TV",
+      price: 150,
+      startingAt: true,
+      description: "For TVs 86\" and up. Starting price. The exact mount and price are confirmed after we check your TV's weight."
+    },
+    pullDown: {
+      name: "Pull-Down Mount",
+      price: 0, // Custom quote
+      restriction: true,
+      description: "Lowers a TV from above a fireplace to eye level. Custom quote."
     }
   },
 

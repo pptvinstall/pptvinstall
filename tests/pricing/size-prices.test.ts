@@ -46,10 +46,11 @@ test("a size that disagrees with its button is never priced", () => {
   }
 });
 
-test("a mount from us for a large TV is quoted, never sold at the small-mount price", () => {
+test("a mount from us for a large TV is a $150+ heavy-duty mount, and still needs our review", () => {
   const q = quote({ exactInches: 98, hasMount: false, mountType: "fixed" });
-  assert.equal(q.total, 225);
-  assert.equal(quoteHasUnpricedLines(q), true);
+  assert.equal(q.total, 225 + 150);
+  assert.equal(quoteTotalLabel(q, q.total), "$375+");
+  assert.equal(q.requiresReview, true);
 });
 
 test("99 inches and up shows a plus sign; smaller sizes don't", () => {
@@ -113,12 +114,14 @@ test("AI quotes use the same table and never call a large TV confirmed", () => {
 
 test("job time follows the work, and custom work gets no time", () => {
   const label = (o: Partial<TVConfig>) => { const t = estimateInstallTime(quote(o).groups); return t && installTimeLabel(t); };
-  assert.equal(label({ exactInches: 65 }), "30–90 minutes");
-  assert.equal(label({ exactInches: 65, wireConcealment: true }), "1–3 hours");
-  assert.equal(label({ exactInches: 98, location: "fireplace" }), "1.5–3.5 hours");
-  assert.equal(label({ exactInches: 98, hasMount: false, mountType: "fixed" }), null);
-  assert.match(bookingInstallTime({ pricingBreakdown: JSON.stringify({ quoteGroups: quote({ exactInches: 65 }).groups }) }), /30–90 minutes/);
-  assert.match(bookingInstallTime({ pricingBreakdown: "bad" }), /Most single TVs/);
+  assert.equal(label({ exactInches: 65 }), "60–90 minutes");
+  assert.equal(label({ exactInches: 65, wireConcealment: true }), "90–150 minutes");
+  assert.equal(label({ exactInches: 98, location: "fireplace" }), "2–3 hours");
+  assert.equal(label({ exactInches: 98 }), "90–150 minutes");
+  assert.equal(label({ exactInches: 65, location: "fireplace" }), "90–150 minutes");
+  assert.equal(label({ sizeChoice: "unsure" }), null);
+  assert.match(bookingInstallTime({ pricingBreakdown: JSON.stringify({ quoteGroups: quote({ exactInches: 65 }).groups }) }), /60–90 minutes/);
+  assert.match(bookingInstallTime({ pricingBreakdown: "bad" }), /standard single TV/);
 });
 
 test("every extra-cost line explains itself", () => {

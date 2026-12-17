@@ -80,7 +80,7 @@ export const servicePages: ServicePageData[] = [
       },
       {
         question: "Do I need to buy a mount first?",
-        answer: `No. You can use your own mount or add one of ours. Mounts start at $${smallestMount} on top of the install and come in fixed, tilting and full-motion styles.`,
+        answer: `No. Use your own or add one of ours: fixed from $${smallestMount}, tilt from $${pricingData.tvMounts.tiltingSmall.price}, full-motion from $${pricingData.tvMounts.fullMotionSmall.price}. Heavy-duty mounts for TVs 86" and up start at $${pricingData.tvMounts.heavyDuty.price}.`,
       },
       {
         question: "Do you serve my part of Metro Atlanta?",
@@ -137,6 +137,10 @@ export const servicePages: ServicePageData[] = [
     headline: "Outlet Behind TV & Hidden Wires",
     subheadline: `No cords hanging under your TV. An outlet behind the TV is $${outlet}.`,
     startingPrice: outlet,
+    photo: {
+      src: "/images/my-work/0179e968420aeac4c69f7852a45ef9c781ecf59524.jpg",
+      alt: "TV mounted on a white wall with no cords showing below it",
+    },
     priceNote: `$${outlet} for an outlet behind the TV. Each extra outlet at the same visit is $${extraOutlet}.`,
     included: [
       "Outlet placed behind the TV so the power cord stays hidden",
@@ -156,7 +160,7 @@ export const servicePages: ServicePageData[] = [
       },
       {
         question: "Can you hide wires without an outlet?",
-        answer: "Basic cable cleanup comes with every mount. For cords that fully disappear, the outlet behind the TV is the clean option.",
+        answer: "Yes. Basic cleanup ties the cords neatly and comes with every mount, but you can still see them. A cable cover is a slim strip on the wall that hides the cords, and it's a custom quote. An outlet behind the TV is the cleanest look, with no cords hanging down.",
       },
       {
         question: "Do you run new circuits?",

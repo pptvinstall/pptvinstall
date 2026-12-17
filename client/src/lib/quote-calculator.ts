@@ -35,6 +35,10 @@ export type TVConfig = {
   exactInches?: number | null;
   /** Exact TV model, collected for oversize / compatibility review. */
   model?: string | null;
+  /** The customer tapped "I don't know my model number". We get it from a photo or ask them. */
+  modelUnknown?: boolean;
+  /** A plastic cover on the wall that hides the cords. Priced by hand. */
+  cableCover?: boolean;
   /** TV weight in pounds when known (oversize review). */
   weightLbs?: number | null;
   /** VESA pattern (e.g. "600x400") when known (oversize review). */
@@ -191,6 +195,8 @@ function getTvSubtitle(tv: TVConfig): string {
         : "Drywall";
   const mountLabel = tv.hasMount
     ? "Customer mount"
+    : isOversizeTv(tv)
+      ? "Heavy-duty mount"
     : tv.mountType === "fullMotion"
       ? "Full Motion mount"
       : tv.mountType === "tilting"
@@ -382,14 +388,16 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
         const label = typeof tv.exactInches === "number" ? `${tv.exactInches}"` : tier.label;
         const model = tv.model?.trim();
         reviewReasons.push(
-          `TV ${index + 1} (${label}): we check the TV model, weight and mount fit before we confirm your booking.${model ? "" : " Please send us the model number."}`,
+          `TV ${index + 1} (${label}): we check the TV model, weight and mount fit before we confirm your booking.${model ? "" : " We still need the model number. A photo of the sticker on the back works."}`,
         );
       }
 
       if (isLarge && !tv.hasMount) {
-        // Our stocked mounts are not assumed to hold a TV this size.
-        items.push({ name: "Mount for a large TV — custom quote", price: 0, qty: 1, lineTotal: 0 });
-        reviewReasons.push(`TV ${index + 1}: we pick a mount rated for your TV's weight, then send you its price.`);
+        // Our regular mounts are not assumed to hold a TV this size.
+        const heavyDuty = pricingData.tvMounts.heavyDuty;
+        items.push({ name: `${heavyDuty.name} — starting price`, price: heavyDuty.price, qty: 1, lineTotal: heavyDuty.price });
+        positiveSubtotal += heavyDuty.price;
+        reviewReasons.push(`TV ${index + 1}: we pick a mount rated for your TV's weight, then confirm its price.`);
       } else if (!tv.hasMount && tv.mountType) {
         const mountPrice = getMountPrice(tv.size, tv.mountType);
         items.push({
@@ -431,6 +439,11 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
             flags.add(`TV ${index + 1} wire concealment pricing assumes the nearest outlet is within 1–2 feet of the TV location. If not, we may need to confirm extra work.`);
           }
         }
+      }
+
+      if (tv.cableCover && !tv.wireConcealment) {
+        items.push({ name: "Cable cover on the wall — custom quote", price: 0, qty: 1, lineTotal: 0 });
+        reviewReasons.push(`TV ${index + 1}: the cable cover price depends on the length and path. We'll send you that price.`);
       }
 
       if (masonryFireplace) {

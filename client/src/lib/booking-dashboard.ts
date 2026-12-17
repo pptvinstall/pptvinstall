@@ -1,4 +1,5 @@
 import { atlantaSlotInstant } from "@shared/atlantaTime";
+import { savedBlockMinutes } from "@shared/schedule";
 
 export type BookingBucket =
   | "upcoming"
@@ -15,6 +16,7 @@ export interface DashboardBooking {
   preferredDate?: string | null;
   appointmentTime?: string | null;
   pricingTotal?: string | number | null;
+  pricingBreakdown?: unknown;
   name?: string | null;
   serviceType?: string | null;
   streetAddress?: string | null;
@@ -23,7 +25,8 @@ export interface DashboardBooking {
   zipCode?: string | null;
 }
 
-const APPOINTMENT_WINDOW_MS = 2 * 60 * 60 * 1000;
+/** How long this job is booked for. */
+const windowMs = (booking: DashboardBooking) => savedBlockMinutes(booking.pricingBreakdown) * 60_000;
 
 /** Keep observed IDs across stale feed responses; first load never alerts. */
 export function observeBookingIds(previous: Set<string> | null, bookings: unknown[]): { seen: Set<string>; added: string[] } {
@@ -47,7 +50,7 @@ export function getBookingBucket(booking: DashboardBooking, now = new Date()): B
     if (!booking.preferredDate || !booking.appointmentTime) return "needs_review";
     const start = atlantaSlotInstant(booking.preferredDate, booking.appointmentTime).getTime();
     if (start > now.getTime()) return "upcoming";
-    if (start + APPOINTMENT_WINDOW_MS > now.getTime()) return "in_progress";
+    if (start + windowMs(booking) > now.getTime()) return "in_progress";
     return "past_due";
   } catch {
     return "needs_review";
@@ -89,7 +92,7 @@ export function googleCalendarDraftUrl(booking: DashboardBooking): string | null
   const params = new URLSearchParams({
     action: "TEMPLATE",
     text: `TV Install — ${String(booking.name || "Customer")}`,
-    dates: `${formatUtc(startMs)}/${formatUtc(startMs + 2 * 60 * 60 * 1000)}`,
+    dates: `${formatUtc(startMs)}/${formatUtc(startMs + windowMs(booking))}`,
     details: description,
     location: address,
     sf: "true",

@@ -1,6 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
+import CableGuide from "@/components/pricing/CableGuide";
 import MountGuide from "@/components/pricing/MountGuide";
-import { Camera, ScanSearch, ShieldCheck, Speaker, Wrench } from "lucide-react";
+import { Camera, ShieldCheck, Speaker, Wrench } from "lucide-react";
 
 const trustCards = [
   {
@@ -12,11 +13,6 @@ const trustCards = [
     title: "Drywall is simpler than brick or fireplace work",
     icon: Wrench,
     description: "Standard drywall jobs are the easiest to price instantly. Brick, stone, steel stud, and fireplace installs may need a quick confirmation.",
-  },
-  {
-    title: "Wire concealment depends on outlet location",
-    icon: ScanSearch,
-    description: "For standard installs, the cleanest pricing assumes an outlet is already close to where the TV will sit. If the outlet is farther away, we may need to confirm extra work.",
   },
   {
     title: "Photos make tricky installs easier to quote",
@@ -43,7 +39,12 @@ export function QuoteEducation() {
 
       <MountGuide />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <div className="space-y-4">
+        <h2 className="text-center text-2xl font-extrabold text-slate-900 md:text-3xl">What happens to the cords?</h2>
+        <CableGuide />
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {trustCards.map((card) => (
           <Card key={card.title} className="rounded-[28px] border-slate-200 bg-slate-50 shadow-sm">
             <CardContent className="space-y-3 p-5">

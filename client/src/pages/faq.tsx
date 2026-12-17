@@ -33,7 +33,7 @@ const faqs = [
   {
     category: "Installation Details",
     items: [
-      { q: "Do I need to buy my own mount?", a: `No. Use your own or add one of ours, from $${pricingData.tvMounts.fixedSmall.price}. Fixed mounts sit flat, tilt mounts angle down, full-motion mounts pull out and turn, and pull-down mounts lower a TV over a fireplace. Our mount guide on the quote page shows each one.` },
+      { q: "Do I need to buy my own mount?", a: `No. Use your own or add one of ours: fixed (sits flat) from $${pricingData.tvMounts.fixedSmall.price}, tilt (angles down) from $${pricingData.tvMounts.tiltingSmall.price}, full-motion (pulls out and turns) from $${pricingData.tvMounts.fullMotionSmall.price}. Heavy-duty mounts for TVs 86" and up start at $${pricingData.tvMounts.heavyDuty.price}. Pull-down mounts for fireplaces are a custom quote.` },
       { q: "Can you hide the wires?", a: "Yes. On most drywall walls it's $100 per TV, and you can add it in our quote tool. A nearby outlet helps. For fireplaces, we look at a photo first and then confirm the price." },
       { q: "Can you mount over a fireplace?", a: "Yes. Fireplace installs are one of our specialties, including drywall, brick, and stone surfaces." },
       { q: "Why do TVs 86 inches and up cost more?", a: "They're heavier. They often need a second person, more time and a stronger mount. We check the model, weight and mount before we confirm your booking." },
@@ -44,7 +44,7 @@ const faqs = [
   {
     category: "AV Help & Troubleshooting",
     items: [
-      { q: "Do you help with TVs that are already mounted but having issues?", a: "Yes. A service visit starts at $100 for things like remotes, HDMI, sound or streaming. Some quick jobs close to us may qualify for a $75 minimum, if we approve it first. Bigger problems get a custom quote before we come out." },
+      { q: "Do you help with TVs that are already mounted but having issues?", a: "Yes. A service visit starts at $100 for things like remotes, HDMI, sound or streaming. Bigger problems get a custom quote before we come out." },
       { q: "Can you just remove/unmount my TV without reinstalling it?", a: "Absolutely. TV unmounting is $50 per TV, with a $100 minimum per visit — so a standalone removal visit starts at $100. We'll safely remove it from the wall. We can also patch the mount holes — just mention it when you book." },
       { q: "Do you set up new smart TVs or streaming devices?", a: "Yes. Smart TV setup, streaming apps, Alexa or Google Home and Wi-Fi are custom quotes. Tell us what you have and we'll send you a price." },
       { q: "What if I just need someone to figure out why my sound isn't working?", a: "That's a service visit, starting at $100. Tell us what's happening first. If it sounds bigger than a simple fix, we'll quote it before we come out." },

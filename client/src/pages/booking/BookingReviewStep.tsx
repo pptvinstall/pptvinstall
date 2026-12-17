@@ -2,6 +2,8 @@ import { signedDollars } from "@shared/signed-dollars";
 import { format } from "date-fns";
 import { ArrowLeft, CalendarDays, CheckCircle2, Loader2, MapPin } from "lucide-react";
 
+import ReviewCard from "@/components/ReviewCard";
+import { blockLabel } from "@shared/schedule";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -16,6 +18,7 @@ type Props = {
   pendingQuote: PendingQuote | null;
   reviewItems: ReviewItem[];
   estimatedTotal: number;
+  jobMinutes: number;
   isSubmitting: boolean;
   onBack: () => void;
   onSubmit: () => void;
@@ -28,6 +31,7 @@ export default function BookingReviewStep({
   pendingQuote,
   reviewItems,
   estimatedTotal,
+  jobMinutes,
   isSubmitting,
   onBack,
   onSubmit,
@@ -45,6 +49,7 @@ export default function BookingReviewStep({
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <div className="flex items-center gap-2 text-slate-900"><CalendarDays className="h-4 w-4 text-blue-600" /><span className="font-semibold">Appointment</span></div>
               <p className="mt-2 text-sm text-slate-700">{date ? format(date, "EEEE, MMMM d, yyyy") : ""} at {time}</p>
+              <p className="mt-1 text-sm text-slate-500">Time set aside: up to {blockLabel(jobMinutes)}</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <div className="flex items-center gap-2 text-slate-900"><MapPin className="h-4 w-4 text-blue-600" /><span className="font-semibold">Customer details</span></div>
@@ -54,7 +59,7 @@ export default function BookingReviewStep({
                 <p>{details.email}</p>
                 <p>{details.streetAddress}</p>
                 <p>{details.city}, {details.state} {details.zipCode}</p>
-                <p>{details.notes.trim() || "No special instructions provided."}</p>
+                <p className="whitespace-pre-line">{details.notes.trim() || "No special instructions provided."}</p>
               </div>
             </div>
           </div>
@@ -81,6 +86,7 @@ export default function BookingReviewStep({
           <Button className="h-14 rounded-2xl bg-green-600 px-8 text-base font-bold text-white hover:bg-green-500" disabled={isSubmitting} onClick={onSubmit}>{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}Confirm my booking</Button>
         </div>
       </Card>
+      <ReviewCard />
     </div>
   );
 }

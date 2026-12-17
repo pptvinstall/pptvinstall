@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { customerReviews } from "@/data/reviews";
 import { GOOGLE_REVIEWS_URL, GOOGLE_REVIEW_COUNT } from "@/lib/business";
 
 const QuoteTool = lazy(() => import("@/components/ui/QuoteTool"));
@@ -84,27 +85,6 @@ const gallery = [
   {
     src: "/images/my-work/01739ae21f82c211e1f5709ff11676ccdccc66262c.jpg",
     alt: "Bedroom TV installation on a dark accent wall with blue lighting",
-  },
-];
-
-const reviews = [
-  {
-    quote:
-      "Service was great and price was great. He was prompt and communication was perfect. He has did 3 prior installs and will be doing more in the near future.",
-    name: "Sean Solomon",
-    service: "Repeat customer",
-  },
-  {
-    quote:
-      "Justin walked me through all the TV mounting options he offered and explained each one. He mounted two TVs for me at a good price for the high quality work that was done.",
-    name: "Josh B",
-    service: "Multi-TV mount",
-  },
-  {
-    quote:
-      "Amazing!!! Justin did an amazing job and had great customer service! Completed the installation in a timely manner. Will definitely recommend to family/friends in the area!",
-    name: "Khamari Whaley",
-    service: "TV installation",
   },
 ];
 
@@ -365,7 +345,7 @@ export default function HomeV2() {
           </div>
 
           <div className="mt-10 grid gap-4 lg:grid-cols-3">
-            {reviews.map((review) => (
+            {customerReviews.map((review) => (
               <figure key={review.name} className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
                 <div className="flex gap-1 text-amber-500" aria-label="5 out of 5 stars">
                   {[0, 1, 2, 3, 4].map((star) => (

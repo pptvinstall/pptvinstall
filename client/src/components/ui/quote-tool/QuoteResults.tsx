@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { estimateInstallTime, installTimeLabel } from "@shared/install-time";
 import { FAR_ZIP_NOTE } from "@/lib/travel-pricing";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import ReviewCard from "@/components/ReviewCard";
 import { Button } from "@/components/ui/button";
 import {
   OUTLET_DISTANCE_QUESTION,
@@ -78,6 +79,12 @@ export default function QuoteResults() {
     handleEditQuote,
     step,
     priceSource,
+    quoteLink,
+    textUsHref,
+    emailUsHref,
+    textMyselfHref,
+    copyQuoteLink,
+    linkCopied,
   } = useQuoteContext();
 
   if (step !== "review" || !quote) return null;
@@ -111,7 +118,7 @@ export default function QuoteResults() {
       {quote.requiresReview ? (
         <Alert className="border-amber-200 bg-amber-50 text-amber-900">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>We need to check a few things first</AlertTitle>
+          <AlertTitle>Needs our review. This is an estimate, not a booking.</AlertTitle>
           <AlertDescription>
             <ul className="list-disc space-y-1 pl-5">
               {(quote.reviewReasons ?? []).map((reason) => (
@@ -163,7 +170,7 @@ export default function QuoteResults() {
       <div className={cn("grid gap-4", promo ? "md:grid-cols-3" : "md:grid-cols-2")}>
         <div className="rounded-[28px] bg-slate-900 p-5 text-white shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-300">
-            {displayState === "partial" && unpriced ? "Priced so far" : "Estimated Total"}
+            {displayState === "partial" && unpriced ? "Priced so far" : displayState === "partial" ? "Estimate, not final" : "Estimated Total"}
           </p>
           {displayState === "review-only" ? (
             <p className="mt-3 text-3xl font-extrabold">Custom quote required</p>
@@ -194,7 +201,7 @@ export default function QuoteResults() {
                 ? `${promo.code} is already taken off your total.`
                 : promo.status === "too_small"
                   ? `This code works on ${promo.minimumTotal && promo.minimumTotal > 200 ? "fireplace jobs" : "jobs"} of ${formatPrice(promo.minimumTotal ?? 0)} or more.`
-                  : "Not taken off yet. We'll check it when we confirm your price."}
+                  : "Not taken off yet. If your job qualifies, we take it off once when we confirm your price."}
             </p>
           </div>
         ) : null}
@@ -293,7 +300,7 @@ export default function QuoteResults() {
           </div>
         ) : null}
         <div className="flex items-center justify-between text-xl font-extrabold">
-          <span>{displayState === "partial" && unpriced ? "PRICED SO FAR" : "TOTAL"}</span>
+          <span>{displayState === "partial" && unpriced ? "PRICED SO FAR" : displayState === "partial" ? "ESTIMATE" : "TOTAL"}</span>
           <span>{displayState === "review-only" ? "Custom quote required" : quoteTotalLabel(quote, totalToPay)}</span>
         </div>
       </div>
@@ -325,18 +332,30 @@ export default function QuoteResults() {
         <Button type="button" variant="outline" className="h-14 rounded-2xl" onClick={handleEditQuote}>
           Edit Quote
         </Button>
+      </div>
+
+      <div className="space-y-3 rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm" data-testid="quote-share">
+        <p className="font-bold text-slate-900">Rather text or email this quote?</p>
+        <div className="grid grid-cols-2 gap-3">
+          <a href={textUsHref} className="flex h-12 items-center justify-center rounded-2xl border border-slate-300 text-sm font-bold text-slate-900">Text us</a>
+          <a href={emailUsHref} className="flex h-12 items-center justify-center rounded-2xl border border-slate-300 text-sm font-bold text-slate-900">Email us</a>
+        </div>
+        {quoteLink ? (
+          <>
+            <p className="pt-2 font-bold text-slate-900">Not ready? Save it for later</p>
+            <div className="grid grid-cols-2 gap-3">
+              <a href={textMyselfHref} className="flex h-12 items-center justify-center rounded-2xl border border-slate-300 text-sm font-bold text-slate-900">Text it to myself</a>
+              <button type="button" onClick={copyQuoteLink} className="h-12 rounded-2xl border border-slate-300 text-sm font-bold text-slate-900">{linkCopied ? "Link copied" : "Copy my link"}</button>
+            </div>
+            <p className="text-sm text-slate-500">It&apos;s also saved on this phone for 30 days. Prices can change until you book.</p>
+          </>
+        ) : null}
         {displayState === "firm" ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-12 rounded-2xl md:col-span-2"
-            disabled={describeOutletFollowUpNeeded && !describeOutletAnswer}
-            onClick={handleReviewApproval}
-          >
-            Send me this quote or request a follow-up
-          </Button>
+          <button type="button" className="min-h-11 text-sm font-semibold text-blue-600" disabled={describeOutletFollowUpNeeded && !describeOutletAnswer} onClick={handleReviewApproval}>Or leave your number and we&apos;ll contact you</button>
         ) : null}
       </div>
+
+      <ReviewCard />
     </motion.div>
   );
 }

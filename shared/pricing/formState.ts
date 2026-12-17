@@ -20,6 +20,7 @@ function mapTv(tv: TVConfig): JobScope["tvs"][number] {
     mountType: tv.hasMount ? null : tv.mountType === "tilting" ? "tilt" : tv.mountType === "fullMotion" ? "full_motion" : "fixed",
     wire: "visible",
     power: tv.wireConcealment ? "outlet" : "existing",
+    ...(tv.cableCover && !tv.wireConcealment ? { wire: "raceway" as const } : {}),
     removal: { tvRemoval: tv.unmounting, mountRemoval: false, remount: false },
   };
 }

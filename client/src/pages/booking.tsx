@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { trackEvent } from "@/lib/analytics";
 import { fetchNextAvailableSlot, fetchTakenSlots } from "@/lib/availability";
 import { cn } from "@/lib/utils";
+import { blockMinutesFor } from "@shared/schedule";
 
 import BookingLoadingState from "@/pages/booking/BookingLoadingState";
 import {
@@ -18,6 +19,7 @@ import {
   createInitialQuickDetails,
   getAvailableSlots,
   nextAvailableDate,
+  notesWithExtras,
   validateDetails,
   type BookingStep,
   type Details,
@@ -55,6 +57,7 @@ export default function Booking() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({});
   const [details, setDetails] = useState<Details>(createInitialDetails);
+  const [extras, setExtras] = useState<string[]>([]);
   const [quickDetails, setQuickDetails] = useState<QuickDetails>(createInitialQuickDetails);
 
   useEffect(() => {
@@ -76,6 +79,12 @@ export default function Booking() {
     }
   }, []);
 
+  // How long this job takes decides which times can be offered. The server works it out again on its own.
+  const jobMinutes = useMemo(
+    () => blockMinutesFor(pendingQuote ? { quoteGroups: pendingQuote.groups } : { source: "direct_booking", quickDetails }),
+    [pendingQuote, quickDetails],
+  );
+
   useEffect(() => {
     if (!date) {
       setTakenSlots([]);
@@ -90,7 +99,7 @@ export default function Booking() {
     setSameDayMessage("");
     setSameDayJump(null);
     setSameDayJumpSlot("");
-    fetchTakenSlots(requestedDate, controller.signal)
+    fetchTakenSlots(requestedDate, controller.signal, fetch, 8_000, jobMinutes)
       .then((data) => {
         if (controller.signal.aborted) return;
         setTakenSlots(data);
@@ -123,7 +132,7 @@ export default function Booking() {
         setAvailabilityError("We couldn't check availability. Please retry or call 404-702-4748.");
       });
     return () => controller.abort();
-  }, [date, availabilityAttempt]);
+  }, [date, availabilityAttempt, jobMinutes]);
 
   const isQuoteFlow = Boolean(pendingQuote);
   const roughEstimate = useMemo(() => calculateRoughEstimate(isQuoteFlow, entryMode, quickDetails), [entryMode, isQuoteFlow, quickDetails]);
@@ -134,10 +143,22 @@ export default function Booking() {
   const suggestedSlots = slotConflict ? availableSlots.slice(0, 3) : [];
   const reviewItems = useMemo(() => buildReviewItems(pendingQuote, entryMode, quickDetails), [entryMode, pendingQuote, quickDetails]);
 
+  const pricingBreakdown = useMemo(() => {
+    return pendingQuote
+      ? JSON.stringify({ source: "quote_generated", quoteSummary: pendingQuote.summary, quoteGroups: pendingQuote.groups, quoteFlags: pendingQuote.flags ?? [], promoCode: pendingQuote.promoCode, requiresReview: pendingQuote.requiresReview ?? false, reviewReasons: pendingQuote.reviewReasons ?? [], ...(pendingQuote.quoteSnapshot ? { quoteSnapshot: pendingQuote.quoteSnapshot } : {}) })
+      : JSON.stringify({
+          source: "direct_booking",
+          entryMode,
+          quickDetails,
+          estimateRange: roughEstimate,
+          items: reviewItems.map((item) => ({ name: item.name, price: Math.abs(item.lineTotal), qty: 1, lineTotal: Math.abs(item.lineTotal) })),
+        });
+  }, [entryMode, pendingQuote, quickDetails, reviewItems, roughEstimate]);
+
   async function findNextASAP() {
     setIsSearching(true);
     try {
-      const next = await fetchNextAvailableSlot();
+      const next = await fetchNextAvailableSlot(undefined, fetch, 8_000, jobMinutes);
       const nextDate = new Date(`${next.date}T12:00:00`);
       setDate(nextDate);
       setTime(next.time);
@@ -190,16 +211,6 @@ export default function Booking() {
     }
 
     setIsSubmitting(true);
-    const pricingBreakdown = pendingQuote
-      ? JSON.stringify({ source: "quote_generated", quoteSummary: pendingQuote.summary, quoteGroups: pendingQuote.groups, quoteFlags: pendingQuote.flags ?? [], promoCode: pendingQuote.promoCode, requiresReview: pendingQuote.requiresReview ?? false, reviewReasons: pendingQuote.reviewReasons ?? [], ...(pendingQuote.quoteSnapshot ? { quoteSnapshot: pendingQuote.quoteSnapshot } : {}) })
-      : JSON.stringify({
-          source: "direct_booking",
-          entryMode,
-          quickDetails,
-          estimateRange: roughEstimate,
-          items: reviewItems.map((item) => ({ name: item.name, price: Math.abs(item.lineTotal), qty: 1, lineTotal: Math.abs(item.lineTotal) })),
-        });
-
     try {
       const response = await fetch("/api/bookings", {
         method: "POST",
@@ -212,8 +223,8 @@ export default function Booking() {
           city: details.city.trim(),
           state: details.state,
           zipCode: details.zipCode.trim(),
-          notes: details.notes.trim(),
-          specialInstructions: details.notes.trim(),
+          notes: notesWithExtras(details.notes, extras),
+          specialInstructions: notesWithExtras(details.notes, extras),
           serviceType: pendingQuote ? "quote_generated" : `booking_${entryMode ?? "custom"}`,
           preferredDate: format(date, "yyyy-MM-dd"),
           appointmentTime: time,
@@ -236,7 +247,7 @@ export default function Booking() {
         setHeldSlot("");
         setTakenSlots([]);
         setAvailabilityDate("");
-        setSlotConflict("That time was just taken. Pick another time. Your details are still here.");
+        setSlotConflict("That time no longer works for this job. Pick another time. Your details are still here.");
         setStep(1);
         setAvailabilityAttempt((current) => current + 1);
         setIsSubmitting(false);
@@ -367,6 +378,7 @@ export default function Booking() {
               suggestedSlots={suggestedSlots}
               availableSlots={availableSlots}
               estimatedTotal={estimatedTotal}
+              jobMinutes={jobMinutes}
               earliestAvailable={earliestAvailable}
               isSearching={isSearching}
               availabilityReady={availabilityReady}
@@ -387,6 +399,8 @@ export default function Booking() {
               details={details}
               errors={errors}
               setDetails={setDetails}
+              extras={extras}
+              setExtras={setExtras}
               onBack={() => setStep(1)}
               onContinue={continueFromDetails}
             />
@@ -396,7 +410,8 @@ export default function Booking() {
             <BookingReviewStep
               date={date}
               time={time}
-              details={details}
+              details={{ ...details, notes: notesWithExtras(details.notes, extras) }}
+              jobMinutes={jobMinutes}
               pendingQuote={pendingQuote}
               reviewItems={reviewItems}
               estimatedTotal={estimatedTotal}

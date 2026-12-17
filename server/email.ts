@@ -1,3 +1,4 @@
+import { needsSecondInstaller, savedBlockMinutes } from "@shared/schedule";
 import { estimateInstallTime, GENERAL_INSTALL_TIME, installTimeLabel } from "@shared/install-time";
 import { signedDollars } from "@shared/signed-dollars";
 import { createGuardedTransport, outboundSuppressed } from "./outbound";
@@ -113,7 +114,7 @@ function renderItemsText(items: LineItem[]) {
 
 function getGoogleCalendarUrl(booking: any, summary: string) {
   const start = parseBookingDateTime(booking.preferredDate, booking.appointmentTime);
-  const end = addHours(start, 2);
+  const end = addHours(start, savedBlockMinutes(booking.pricingBreakdown) / 60);
   const location = `${booking.streetAddress} ${booking.city} ${booking.state || "GA"} ${booking.zipCode}`;
   const details =
     `Services: ${summary}\n` +
@@ -159,7 +160,8 @@ export async function sendBookingEmails(booking: any, onlyChannel?: Notification
         <p><strong>Phone:</strong> ${booking.phone}</p>
         <p><strong>Email:</strong> ${booking.email}</p>
         <p><strong>Address:</strong> ${address}</p>
-        <p><strong>Appointment:</strong> ${appointmentLabel}</p>
+        <p><strong>Appointment:</strong> ${appointmentLabel} (${savedBlockMinutes(booking.pricingBreakdown)} minutes held)</p>
+        ${needsSecondInstaller(booking.pricingBreakdown) ? "<p><strong>Needs a second installer.</strong></p>" : ""}
         <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;">${itemsHtml}</table>
         <p style="margin-top:18px;"><strong>Estimated Total:</strong> $${booking.pricingTotal ?? "TBD"}</p>
         <p><strong>Special Instructions:</strong> ${notes}</p>
