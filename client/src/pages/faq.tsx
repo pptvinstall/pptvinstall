@@ -14,7 +14,7 @@ const faqs = [
       { q: "How much does it cost to mount a TV in Atlanta?", a: "Standard TV mounting starts at $100 with your mount. Fireplace mounting starts at $200 on drywall (brick and stone fireplaces also start at $200, with the final price confirmed after a quick photo review), and wire concealment or specialty walls can change the final estimate. Our quote tool gives the fastest exact pricing for Atlanta-area installs." },
       { q: "How far in advance do I need to book?", a: "Same-day appointments are sometimes available when the schedule allows, but they are never guaranteed. We recommend booking 1-2 days ahead for the best slot selection. Weekday appointments begin after 5:30 PM, and weekend availability is generally 11:00 AM to 7:00 PM." },
       { q: "Do I need to pay a deposit?", a: "No. There is no payment required until after the job is complete." },
-      { q: "What payment methods do you accept?", a: "Cash, Zelle, Cash App, Venmo, and all major credit cards. Payment due after job is complete." },
+      { q: "What payment methods do you accept?", a: "Cash, Zelle, and Apple Pay. Need to pay another way? Just ask. You pay after the job is done." },
     ],
   },
   {
@@ -22,16 +22,14 @@ const faqs = [
     items: [
       { q: "Do you serve my area?", a: "We serve greater Atlanta metro including Buckhead, Decatur, Marietta, Alpharetta, Roswell, Lawrenceville and more. There is no travel fee in our usual area. Farther out, we tell you about any travel cost before you book." },
       { q: "Do I need to provide anything?", a: "Just the TV and access to your space. We bring all tools. We can provide a mount if needed (see pricing)." },
-      { q: "How long does a typical install take?", a: "Single TV mount takes 45-90 minutes. Multiple TVs or wire concealment may take 2-4 hours." },
+      { q: "How long does a typical install take?", a: "Most single TV mounts take 30-90 minutes. Fireplaces, brick walls, multiple TVs, or hidden wires can take 2-4 hours." },
     ],
   },
   {
     category: "Installation Details",
     items: [
       { q: "Do I need to buy my own mount?", a: "No. You can bring your own mount or we can supply one. Fixed mounts are the most affordable, tilting mounts help with glare, and full-motion mounts are great when you need more flexibility." },
-      { q: "Do you hide the wires?", a: "Yes. We offer wire concealment and can quote it instantly in our quote tool for most standard installs." },
-      { q: "Can you hide wires behind the wall?", a: "Yes, in many standard drywall installs we can conceal wires cleanly. Some setups require a nearby outlet, and fireplace or custom paths may need a quick photo review before we confirm final pricing." },
-      { q: "How long does TV mounting take?", a: "Most single TV mounts take 30-90 minutes. Fireplace installs, brick walls, multiple TVs, or wire concealment can take longer." },
+      { q: "Can you hide the wires?", a: "Yes. On most drywall walls it's $100 per TV, and you can add it in our quote tool. A nearby outlet helps. For fireplaces, we look at a photo first and then confirm the price." },
       { q: "Can you mount over a fireplace?", a: "Yes. Fireplace installs are one of our specialties, including drywall, brick, and stone surfaces." },
       { q: "Do you install on brick or concrete?", a: "Yes. We mount on brick, stone, and other masonry surfaces with the right hardware and tools." },
     ],

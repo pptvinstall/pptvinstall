@@ -33,19 +33,19 @@ const services = [
     icon: Flame,
     title: "Fireplace mounting",
     copy: "Placement above fireplaces and mantels with the wall and viewing angle considered up front.",
-    detail: "Built into your quote",
+    detail: "Starts at $200",
   },
   {
     icon: Plug,
     title: "Cleaner cable setups",
     copy: "Wire-management and outlet add-ons for a cleaner finished look when the setup allows it.",
-    detail: "See options instantly",
+    detail: "$100 per TV on most drywall walls",
   },
   {
     icon: Wrench,
     title: "Dismounts & remounts",
     copy: "Moving? Take the TV down at one location and build the reinstall into the same job.",
-    detail: "Great for move days",
+    detail: "$50 per TV, $100 visit minimum",
   },
 ];
 
@@ -334,7 +334,7 @@ export default function HomeV2() {
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-blue-600">Real work</p>
             <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 md:text-5xl">See the finish before you book.</h2>
-            <p className="mt-4 text-base leading-7 text-slate-600 md:text-lg">A few recent-style installs from the actual Picture Perfect gallery.</p>
+            <p className="mt-4 text-base leading-7 text-slate-600 md:text-lg">Real Picture Perfect installs. No stock photos.</p>
           </div>
 
           <div className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">

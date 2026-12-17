@@ -377,7 +377,7 @@ export default function QuoteStepForm() {
                                   <AlertCircle className="h-4 w-4" />
                                   <AlertTitle>Fireplace setup note</AlertTitle>
                                   <AlertDescription>
-                                    Fireplace mounts start at {formatPrice(pricingData.tvMounting.fireplace.price)}. Wire concealment above fireplaces requires a photo assessment - we&apos;ll confirm pricing after booking.
+                                    Fireplace mounts start at {formatPrice(pricingData.tvMounting.fireplace.price)}. To hide wires above a fireplace, we look at a photo first and confirm the price before you book.
                                   </AlertDescription>
                                 </Alert>
                               ) : null}
@@ -393,7 +393,8 @@ export default function QuoteStepForm() {
                                     onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, wallType } : item)) }))}
                                     className="px-2 text-xs leading-snug sm:px-4 sm:text-sm"
                                   >
-                                    {wallTypeLabels[wallType]}
+                                    {/* The fireplace price already covers brick or stone. */}
+                                    {tv.location === "fireplace" && wallType === "brick" ? "Brick or Stone" : wallTypeLabels[wallType]}
                                   </SelectorButton>
                                 ))}
                               </div>

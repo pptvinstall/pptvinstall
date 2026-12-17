@@ -81,7 +81,7 @@ const troubleshootingServices = [
   },
   {
     title: "TV Removal / Unmounting",
-    price: "$50 per TV",
+    price: "$50 per TV ($100 visit minimum)",
     description: "Moving or redecorating? We'll safely remove your wall-mounted TV and prep the space for storage or a future install.",
     icon: XCircle,
     features: [
