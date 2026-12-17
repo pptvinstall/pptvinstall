@@ -65,8 +65,8 @@ export default function QuoteResults() {
     describeOutletFollowUpNeeded,
     describeOutletAnswer,
     setDescribeOutletAnswer,
-    promoCodeInput,
-    seasonalTheme,
+    promo,
+    totalToPay,
     setError,
     handleReviewApproval,
     handleScheduleNow,
@@ -81,7 +81,6 @@ export default function QuoteResults() {
   // present a partial total as the whole price.
   const displayState = quoteDisplayState(quote);
   const travelToConfirm = quote.travelFee === "out_of_range";
-  const promoCode = promoCodeInput.trim();
   // One list of things to check. The far-ZIP note already has its own travel box.
   const notesToCheck = [
     ...reviewFlags,
@@ -154,7 +153,7 @@ export default function QuoteResults() {
         </div>
       ) : null}
 
-      <div className={cn("grid gap-4", promoCode ? "md:grid-cols-3" : "md:grid-cols-2")}>
+      <div className={cn("grid gap-4", promo ? "md:grid-cols-3" : "md:grid-cols-2")}>
         <div className="rounded-[28px] bg-slate-900 p-5 text-white shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-300">
             {displayState === "partial" ? "Priced Portion (Partial)" : "Estimated Total"}
@@ -162,7 +161,7 @@ export default function QuoteResults() {
           {displayState === "review-only" ? (
             <p className="mt-3 text-3xl font-extrabold">Custom quote required</p>
           ) : (
-            <p className="mt-3 text-4xl font-extrabold">{formatPrice(quote.total)}</p>
+            <p className="mt-3 text-4xl font-extrabold">{formatPrice(totalToPay)}</p>
           )}
           <p className="mt-2 text-sm text-slate-300">
             {displayState === "review-only"
@@ -177,12 +176,16 @@ export default function QuoteResults() {
           <p className="mt-3 text-2xl font-extrabold text-slate-900">{travelToConfirm ? "We'll confirm" : "Included"}</p>
           <p className="mt-2 text-sm text-slate-500">{travelToConfirm ? "If there's a travel cost, we'll tell you before you book." : "No travel fee for your ZIP."}</p>
         </div>
-        {promoCode ? (
+        {promo ? (
           <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Promo code</p>
-            <p className="mt-3 text-2xl font-extrabold text-slate-900">{promoCode}</p>
+            <p className="mt-3 text-2xl font-extrabold text-slate-900">{promo.status === "applied" ? `${formatPrice(promo.amount)} off` : promo.code}</p>
             <p className="mt-2 text-sm text-slate-500">
-              {promoCode === seasonalTheme.promoCode && seasonalTheme.promoDiscount ? `${seasonalTheme.promoDiscount}. ` : ""}Not taken off the total yet. We&apos;ll confirm it with your booking.
+              {promo.status === "applied"
+                ? `${promo.code} is already taken off your total.`
+                : promo.status === "too_small"
+                  ? `This code works on ${promo.minimumTotal && promo.minimumTotal > 200 ? "fireplace jobs" : "jobs"} of ${formatPrice(promo.minimumTotal ?? 0)} or more.`
+                  : "Not taken off yet. We'll check it when we confirm your price."}
             </p>
           </div>
         ) : null}
@@ -257,21 +260,29 @@ export default function QuoteResults() {
       </section>
 
       <div className="rounded-[28px] bg-slate-900 p-5 text-white">
-        {quote.discount > 0 ? (
+        {quote.discount > 0 || promo?.status === "applied" ? (
           <div className="mb-4 space-y-2 border-b border-white/10 pb-4 text-sm">
             <div className="flex items-center justify-between">
               <span className="text-slate-300">Subtotal</span>
               <span>{formatPrice(quote.subtotal)}</span>
             </div>
-            <div className="flex items-center justify-between text-green-300">
-              <span>{reviewDiscountLabel}</span>
-              <span>-{formatPrice(quote.discount)}</span>
-            </div>
+            {quote.discount > 0 ? (
+              <div className="flex items-center justify-between text-green-300">
+                <span>{reviewDiscountLabel}</span>
+                <span>-{formatPrice(quote.discount)}</span>
+              </div>
+            ) : null}
+            {promo?.status === "applied" ? (
+              <div className="flex items-center justify-between text-green-300">
+                <span>Promo {promo.code}</span>
+                <span>-{formatPrice(promo.amount)}</span>
+              </div>
+            ) : null}
           </div>
         ) : null}
         <div className="flex items-center justify-between text-xl font-extrabold">
           <span>{displayState === "partial" ? "PRICED PORTION (PARTIAL)" : "TOTAL"}</span>
-          <span>{displayState === "review-only" ? "Custom quote required" : formatPrice(quote.total)}</span>
+          <span>{displayState === "review-only" ? "Custom quote required" : formatPrice(totalToPay)}</span>
         </div>
       </div>
 

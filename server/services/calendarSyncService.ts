@@ -18,6 +18,7 @@
  *   service-account credentials are configured. Disabled means zero network
  *   calls. Credential material is never logged or put in error messages.
  */
+import { signedDollars } from "@shared/signed-dollars";
 import { google } from "googleapis";
 import { JWT } from "google-auth-library";
 import { atlantaSlotInstant } from "@shared/atlantaTime";
@@ -224,7 +225,7 @@ export function buildCalendarEventPayload(
 
   const descriptionLines: string[] = ["Services:"];
   for (const item of items) {
-    descriptionLines.push(`- ${item.name}: $${Math.abs(item.total)}`);
+    descriptionLines.push(`- ${item.name}: ${signedDollars(item.total)}`);
   }
   if (total) descriptionLines.push(`Estimated total: $${Math.abs(total)}`);
   if (booking.phone) descriptionLines.push(`Phone: ${booking.phone}`);

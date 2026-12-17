@@ -1,3 +1,4 @@
+import { signedDollars } from "@shared/signed-dollars";
 import { format } from "date-fns";
 import { ArrowLeft, CalendarDays, CheckCircle2, Loader2, MapPin } from "lucide-react";
 
@@ -64,7 +65,7 @@ export default function BookingReviewStep({
                 {reviewItems.map((item) => (
                   <div key={item.name} className="flex items-start justify-between gap-3 text-sm text-slate-700">
                     <span>{item.name}</span>
-                    <span className="font-semibold">${Math.abs(item.lineTotal)}</span>
+                    <span className="font-semibold">{signedDollars(item.lineTotal)}</span>
                   </div>
                 ))}
               </div>
