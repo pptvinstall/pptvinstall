@@ -164,7 +164,7 @@ export async function verifyTurnstileToken(token: string, ipAddress: string) {
 }
 
 export async function requestAnthropicQuote(message: string) {
-  return requestAnthropicText("Return only valid JSON for a full structured quote.", buildAiQuotePrompt(message), 1400);
+  return requestAnthropicText("Return only valid JSON for a full structured quote.", buildAiQuotePrompt(message), 4_000);
 }
 
 function parseAiQuoteJson(content: string): Record<string, unknown> | null {
@@ -374,6 +374,28 @@ export function applyDeterministicPricing(content: string): string {
   }
 }
 
+/** The one place the AI model is set for quotes, job intake and photo reading. */
+export const ANTHROPIC_MODEL = "claude-sonnet-5-5";
+
+// These jobs only copy facts into a fixed format, so extra thinking would add
+// wait time and cost. Other models may reject these options, so they are sent
+// only with the model above.
+function modelOptions(model: string) {
+  return model === ANTHROPIC_MODEL ? { thinking: { type: "between_tools" }, output_config: { effort: "low" } } : {};
+}
+
+type AnthropicReply = { stop_reason?: string; content?: Array<{ type?: string; text?: string }> };
+
+/** A cut-off or declined answer must fail clearly, never become a partial quote. */
+function readReplyText(data: AnthropicReply, emptyMessage: string): string {
+  if (data.stop_reason === "max_tokens" || data.stop_reason === "refusal") {
+    throw new Error(`The AI answer was incomplete (${data.stop_reason}).`);
+  }
+  const text = data.content?.find((block) => block.type === "text")?.text;
+  if (!text) throw new Error(emptyMessage);
+  return text;
+}
+
 /** Generic single-turn text request used by the quote assistant and the Job OS scope intake. */
 export async function requestAnthropicText(system: string, prompt: string, maxTokens: number) {
   if (outboundSuppressed()) {
@@ -392,7 +414,8 @@ export async function requestAnthropicText(system: string, prompt: string, maxTo
       "x-api-key": apiKey,
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: ANTHROPIC_MODEL,
+      ...modelOptions(ANTHROPIC_MODEL),
       max_tokens: maxTokens,
       system,
       messages: [{ role: "user", content: prompt }],
@@ -403,17 +426,11 @@ export async function requestAnthropicText(system: string, prompt: string, maxTo
     throw new Error(`Anthropic request failed with status ${response.status}.`);
   }
 
-  const data = (await response.json()) as { content?: Array<{ type?: string; text?: string }> };
-  const content = data.content?.find((block) => block.type === "text")?.text;
-  if (!content) {
-    throw new Error("The AI quote service returned an empty response.");
-  }
-
-  return content;
+  return readReplyText((await response.json()) as AnthropicReply, "The AI quote service returned an empty response.");
 }
 
 /** Single-turn multimodal request (images + instructions). Used only for Job OS scope/receipt extraction. */
-export async function requestAnthropicVision(system: string, prompt: string, images: Array<{ id: string; jpeg: Buffer }>, maxTokens: number, model = process.env.ANTHROPIC_VISION_MODEL || "claude-sonnet-4-20250514") {
+export async function requestAnthropicVision(system: string, prompt: string, images: Array<{ id: string; jpeg: Buffer }>, maxTokens: number, model = process.env.ANTHROPIC_VISION_MODEL || ANTHROPIC_MODEL) {
   if (outboundSuppressed()) {
     throw new Error("AI requests are suppressed in this environment (staging test mode).");
   }
@@ -434,14 +451,11 @@ export async function requestAnthropicVision(system: string, prompt: string, ima
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": apiKey },
-      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: "user", content }] }),
+      body: JSON.stringify({ model, ...modelOptions(model), max_tokens: maxTokens, system, messages: [{ role: "user", content }] }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`Anthropic vision request failed with status ${response.status}.`);
-    const data = (await response.json()) as { content?: Array<{ type?: string; text?: string }> };
-    const text = data.content?.find((block) => block.type === "text")?.text;
-    if (!text) throw new Error("The AI vision service returned an empty response.");
-    return text;
+    return readReplyText((await response.json()) as AnthropicReply, "The AI vision service returned an empty response.");
   } finally {
     clearTimeout(timer);
   }
