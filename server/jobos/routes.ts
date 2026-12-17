@@ -1,3 +1,4 @@
+import { summarizeLeads, type LeadBooking } from "@shared/lead-tracking";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { MEDIA_HINTS } from "@shared/jobos/types";
 import { MAX_UPLOAD_BYTES, MediaValidationError } from "./media/images";
@@ -49,6 +50,7 @@ export interface JobOsRouteDeps {
   getClientIp: (req: Request) => string;
   lookupBooking?: (id: number) => Promise<{ id: number; name?: string; zipCode?: string; serviceType?: string } | undefined>;
   aiEnabled: () => boolean;
+  listLeadBookings?: () => Promise<LeadBooking[]>;
 }
 
 export function registerJobOsRoutes(app: Express, deps: JobOsRouteDeps) {
@@ -97,6 +99,14 @@ export function registerJobOsRoutes(app: Express, deps: JobOsRouteDeps) {
   app.post(`${A}/price`, wrap(async (req, res) => {
     const { scope, context } = z.object({ scope: z.unknown(), context: z.unknown().optional() }).parse(req.body);
     res.json(await service.previewPrice(scope, context ?? {}));
+  }));
+
+  app.get(`${A}/lead-report`, wrap(async (_req, res) => {
+    const [bookings, jobs] = await Promise.all([deps.listLeadBookings?.() ?? [], service.listJobs({ limit: 100_000 })]);
+    res.set("Cache-Control", "no-store").json(summarizeLeads(bookings, jobs));
+  }));
+  app.post(`${A}/jobs/:id/complete-lead`, wrap(async (req, res) => {
+    res.json(await service.completeManualLead(idParam(req)));
   }));
 
   // ---- jobs

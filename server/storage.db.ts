@@ -1,4 +1,5 @@
 import { db } from "./db";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
   bookings,
   type Booking,
@@ -9,12 +10,14 @@ import { groupTakenSlotsByDate } from "./bookingAvailability";
 import type { IStorage } from "./storage";
 
 export class DatabaseStorage implements IStorage {
+  constructor(private readonly database: PgDatabase<PgQueryResultHKT, any> = db) {}
   // ── Booking methods ───────────────────────────────────────────────────────
 
   async createBooking(insertBooking: InsertBooking): Promise<Booking> {
-    const [row] = await db
+    const [row] = await this.database
       .insert(bookings)
       .values({
+        webLead: insertBooking.webLead ?? null,
         name: insertBooking.name,
         email: insertBooking.email,
         phone: insertBooking.phone,
@@ -52,7 +55,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBookingIfAvailable(insertBooking: InsertBooking): Promise<Booking | null> {
-    return db.transaction(async (tx) => {
+    return this.database.transaction(async (tx) => {
       // Serialize only attempts for this exact date/time. The transaction-scoped
       // advisory lock is released automatically on commit/rollback.
       await tx.execute(
@@ -79,6 +82,7 @@ export class DatabaseStorage implements IStorage {
       const [row] = await tx
         .insert(bookings)
         .values({
+          webLead: insertBooking.webLead ?? null,
           name: insertBooking.name,
           email: insertBooking.email,
           phone: insertBooking.phone,
@@ -117,7 +121,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async rescheduleBookingIfAvailable(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null> {
-    return db.transaction(async (tx) => {
+    return this.database.transaction(async (tx) => {
       await tx.execute(
         sql`select pg_advisory_xact_lock(
           hashtext(${preferredDate}),
@@ -152,7 +156,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getBookingById(id: number): Promise<Booking | null> {
-    const [row] = await db
+    const [row] = await this.database
       .select()
       .from(bookings)
       .where(eq(bookings.id, id))
@@ -162,7 +166,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllBookings(): Promise<Booking[]> {
-    const rows = await db
+    const rows = await this.database
       .select()
       .from(bookings)
       .orderBy(desc(bookings.createdAt));
@@ -170,7 +174,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTakenSlotsByDateRange(startDate: string, endDate: string) {
-    const rows = await db
+    const rows = await this.database
       .select({ preferredDate: bookings.preferredDate, appointmentTime: bookings.appointmentTime })
       .from(bookings)
       .where(and(
@@ -203,7 +207,7 @@ export class DatabaseStorage implements IStorage {
           : JSON.stringify(updates.pricingBreakdown);
     }
 
-    const [row] = await db
+    const [row] = await this.database
       .update(bookings)
       .set(patch)
       .where(eq(bookings.id, id))
@@ -231,6 +235,7 @@ export class DatabaseStorage implements IStorage {
       zipCode: row.zipCode,
       notes: row.notes ?? "",
       serviceType: row.serviceType,
+      webLead: row.webLead ?? undefined,
       preferredDate: row.preferredDate,
       appointmentTime: row.appointmentTime,
       status: (row.status ?? "active") as Booking["status"],

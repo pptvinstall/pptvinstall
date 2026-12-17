@@ -1,3 +1,4 @@
+import { leadSourceLabel, webLeadSource } from "@shared/lead-tracking";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -427,6 +428,10 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                        <div className="text-xs text-slate-500 font-medium">
                          {booking.serviceType} • {booking.streetAddress}, {booking.city}
                        </div>
+                       <p className="break-words text-xs text-slate-600">
+                         Lead source · {leadSourceLabel(webLeadSource(booking.webLead))}
+                         {booking.webLead?.campaign ? ` · ${booking.webLead.campaign}` : ""}
+                       </p>
                        {bucket === "past_due" ? (
                          <p className="text-xs text-amber-900">The appointment time passed. Confirm whether it was completed, cancelled, or needs rescheduling.</p>
                        ) : null}

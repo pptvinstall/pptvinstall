@@ -2,7 +2,8 @@ import type { Express, NextFunction, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { timingSafeEqual } from "crypto";
 import { createGuardedTransport, describeOutboundState } from "./outbound";
-import { storage } from "./storage";
+import { storage as defaultStorage, type IStorage } from "./storage";
+import type { JobOsStore } from "./jobos/store";
 import { diagnoseBookingEmailConnection, sendBookingEmails, sendCancellationEmail, sendContactMessageEmail, sendRescheduleEmail } from "./email";
 import { crmContacts, insertBookingSchema, insertContactMessageSchema, promotions, smsMessages, smsOptOuts } from "@shared/schema";
 import { format } from "date-fns";
@@ -76,7 +77,8 @@ function requireAdminToken(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function registerRoutes(app: Express, options: { notificationStore?: DbNotificationStore } = {}): Server {
+export function registerRoutes(app: Express, options: { notificationStore?: DbNotificationStore; bookingStorage?: IStorage; jobOsStore?: JobOsStore } = {}): Server {
+  const storage = options.bookingStorage ?? defaultStorage;
   const notificationStore = options.notificationStore ?? new DbNotificationStore(db);
   const bookingNotifications = new BookingNotifications(notificationStore, async (booking, channel) => {
     const result = await sendBookingEmails(booking, channel);
@@ -416,6 +418,8 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
         }
       }
       const data = insertBookingSchema.parse(req.body);
+      data.webLead ??= {};
+      data.status = "active";
       if (!isValidDateKey(data.preferredDate)) {
         return res.status(400).json({ message: "Please select a valid appointment date." });
       }
@@ -899,7 +903,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     enabled: () => getAiQuoteProtectionConfig().enabled,
     complete: (prompt) => requestAnthropicText("Return only valid JSON matching the requested schema.", prompt, 4_000),
   };
-  const jobOsStore = process.env.JOBOS_STORE === "memory" ? new MemoryJobOsStore() : new DbJobOsStore(db);
+  const jobOsStore = options.jobOsStore ?? (process.env.JOBOS_STORE === "memory" ? new MemoryJobOsStore() : new DbJobOsStore(db));
   const anthropicVision: VisionProvider = {
     name: "anthropic",
     model: process.env.ANTHROPIC_VISION_MODEL || ANTHROPIC_MODEL,
@@ -925,6 +929,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       const booking = await storage.getBookingById(id);
       return booking ? { id: Number(booking.id ?? id), name: booking.name, zipCode: booking.zipCode, serviceType: booking.serviceType } : undefined;
     },
+    listLeadBookings: () => storage.getAllBookings(),
     aiEnabled: () => getAiQuoteProtectionConfig().enabled,
   });
 

@@ -1,3 +1,4 @@
+import { leadSourceLabel, manualLeadSources, type LeadReportRow, type ManualLeadSource } from "@shared/lead-tracking";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, Copy, FileDown, Loader2, RefreshCw } from "lucide-react";
@@ -13,7 +14,7 @@ import { isComparableCatalogSample, SHADOW_FILTERS, shadowSampleMatches, type Sh
 import type { ShadowSampleRecord } from "@shared/jobos/types";
 
 type Contact = { name: string; phone?: string; email?: string; street?: string; city?: string; state?: string; zip?: string };
-type Job = { id: string; title: string; status: string; customerLabel: string | null; zip: string | null; bookingId: number | null; createdAt: string; source: string; contact?: Contact | null };
+type Job = { id: string; title: string; status: string; customerLabel: string | null; zip: string | null; bookingId: number | null; createdAt: string; source: string; leadSource?: ManualLeadSource | null; workCompletedAt?: string | null; contact?: Contact | null };
 type Media = { id: string; hint: string; width: number; height: number; analysisStatus: string; kind: string | null; summary: string | null; createdAt: string };
 type Version = {
   id: string;
@@ -85,10 +86,78 @@ function JobsInner() {
       ) : (
         <>
           <Segmented label="Jobs view" columns={3} value={tab} onChange={setTab} options={[{ value: "jobs", label: "Jobs" }, { value: "website", label: "Website quotes" }, { value: "insights", label: "Insights" }]} />
-          <div className="mt-4">{tab === "jobs" ? <JobList onOpen={setSelected} /> : tab === "website" ? <WebsiteQuotes onOpenJob={setSelected} /> : <Insights />}</div>
+          <div className="mt-4">{tab === "jobs" ? <><LeadTracking onOpen={setSelected} /><JobList onOpen={setSelected} /></> : tab === "website" ? <WebsiteQuotes onOpenJob={setSelected} /> : <Insights />}</div>
         </>
       )}
     </main>
+  );
+}
+
+function LeadTracking({ onOpen }: { onOpen: (id: string) => void }) {
+  const [rows, setRows] = useState<LeadReportRow[] | null>(null);
+  const [reportError, setReportError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [title, setTitle] = useState("");
+  const [source, setSource] = useState<ManualLeadSource>("unknown");
+  const [saving, setSaving] = useState(false);
+  const load = useCallback(() => {
+    setReportError("");
+    adminFetch<LeadReportRow[]>("/lead-report").then(setRows).catch((error) => setReportError(describeError(error)));
+  }, []);
+  useEffect(load, [load]);
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const job = await adminFetch<Job>("/jobs", {
+        method: "POST",
+        body: { title: title.trim(), leadSource: source },
+      });
+      onOpen(job.id);
+    } catch (error) {
+      setSaveError(describeError(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="mb-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+      <h2 className="text-lg font-bold">Lead sources</h2>
+      <p className="text-sm text-slate-600">Counts website bookings and leads you add here. Mark website jobs complete in Bookings.</p>
+      {reportError ? <><Notice tone="error">{reportError}</Notice><Button variant="outline" onClick={load}>Retry report</Button></> : rows === null ? (
+        <p role="status" className="text-sm">Loading lead sources…</p>
+      ) : rows.length ? (
+        <ul className="divide-y divide-slate-200">
+          {rows.map((row) => (
+            <li key={JSON.stringify([row.source, row.campaign])} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <span className="min-w-0 break-words font-semibold">{leadSourceLabel(row.source)}
+                {row.campaign ? <span className="block text-xs font-normal text-slate-600">{row.campaign}</span> : null}
+              </span>
+              <span className="shrink-0 text-slate-600">{row.completed} of {row.leads} completed</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-slate-600">No leads recorded yet.</p>}
+      <details className="border-t border-slate-200 pt-2">
+        <summary className="min-h-[44px] cursor-pointer py-2 font-semibold">Add a manual lead</summary>
+        <form onSubmit={save} className="space-y-3">
+          <Field label="Lead name" htmlFor="manual-lead-name">
+            <input id="manual-lead-name" maxLength={120} required className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} />
+          </Field>
+          <Field label="Where did the lead come from?" htmlFor="manual-lead-source">
+            <select id="manual-lead-source" className={inputClass} value={source} onChange={(event) => setSource(event.target.value as ManualLeadSource)}>
+              {Object.entries(manualLeadSources).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </Field>
+          {saveError ? <Notice tone="error">{saveError}</Notice> : null}
+          <Button className="h-12 w-full" type="submit" disabled={saving || !title.trim()}>{saving ? "Saving…" : "Save lead"}</Button>
+        </form>
+      </details>
+    </section>
   );
 }
 
@@ -186,6 +255,12 @@ function JobDetail({ id, onBack }: { id: string; onBack: () => void }) {
       </header>
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
 
+      {job.leadSource ? <p className="text-sm text-slate-600">Lead source · {manualLeadSources[job.leadSource]}</p> : null}
+      {job.leadSource && !job.bookingId && job.status !== "cancelled" && !job.workCompletedAt ? (
+        <Button variant="outline" className="h-12 w-full" disabled={Boolean(busy)} onClick={() => run("complete-lead", () => adminFetch(`/jobs/${id}/complete-lead`, { method: "POST" }), "Job marked complete.")}>
+          {busy === "complete-lead" ? "Saving…" : "Mark job complete"}
+        </Button>
+      ) : null}
       <CustomerSection job={job} onSaved={load} />
       {detail.media?.length ? <JobPhotos media={detail.media} /> : null}
 

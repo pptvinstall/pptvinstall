@@ -27,6 +27,7 @@ const sections = [
     body: [
       "We may use Google Analytics, Google Ads and the Meta (Facebook and Instagram) pixel to see how people find the site and whether an ad led to a booking, a call or a text. These tools use cookies or similar technology and receive basic visit details, like pages viewed and the device used.",
       "We set these tools up so they don't receive what you type into the booking or contact forms.",
+      "If you follow a tagged link to our site, we may keep its source and campaign for this browser session and save them with your booking to see which campaigns lead to completed work.",
       "You can limit ad tracking in your browser or phone settings, and through your Google and Meta ad settings.",
     ],
   },

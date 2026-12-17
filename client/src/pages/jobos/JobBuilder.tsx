@@ -1,3 +1,4 @@
+import { manualLeadSources, type ManualLeadSource } from "@shared/lead-tracking";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, ArrowRight, Check, Copy, Loader2, Trash2 } from "lucide-react";
@@ -33,6 +34,7 @@ type Extra = { kind: string; qty: number };
 type Draft = {
   title: string;
   customerLabel: string;
+  leadSource: ManualLeadSource;
   zip: string;
   tvs: Tv[];
   items: ItemDraft[];
@@ -72,6 +74,7 @@ const newTv = (n: number): Tv => ({ id: `tv-${n}`, site: 0, sizeBand: "56+", loc
 const initialDraft = (): Draft => ({
   title: "",
   customerLabel: "",
+  leadSource: "unknown",
   zip: "",
   tvs: [],
   items: [],
@@ -254,7 +257,7 @@ function Builder() {
     try {
       const count = draft.items.reduce((n, i) => n + i.quantity, 0) + draft.tvs.length;
       const title = draft.title.trim() || `${count} item job`;
-      const job = await adminFetch<{ id: string }>("/jobs", { method: "POST", body: { title, customerLabel: draft.customerLabel.trim() || null, zip: /^\d{5}$/.test(draft.zip) ? draft.zip : null, source: draft.intakeId ? "ai_intake" : "manual", scope: payload.scope, context: payload.context, ...(draft.intakeId ? { intakeId: draft.intakeId } : {}) } });
+      const job = await adminFetch<{ id: string }>("/jobs", { method: "POST", body: { title, leadSource: draft.leadSource, customerLabel: draft.customerLabel.trim() || null, zip: /^\d{5}$/.test(draft.zip) ? draft.zip : null, source: draft.intakeId ? "ai_intake" : "manual", scope: payload.scope, context: payload.context, ...(draft.intakeId ? { intakeId: draft.intakeId } : {}) } });
       const q = await adminFetch<{ quote: { id: string; shareToken: string }; version: { version: number } }>(`/jobs/${job.id}/quote`, { method: "POST", body: { adjustment: adjustmentPayload() } });
       setSaved({ jobId: job.id, quoteId: q.quote.id, shareToken: q.quote.shareToken, version: q.version.version });
     } catch (e) {
@@ -324,6 +327,11 @@ function Builder() {
           <>
             <Field label="Job name" htmlFor="jb-title"><input id="jb-title" className={inputClass} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="e.g. Living room + bedroom" maxLength={120} /></Field>
             <Field label="Customer (short label)" htmlFor="jb-label" hint="Just enough for you to recognize the job. Contact details stay on the booking."><input id="jb-label" className={inputClass} value={draft.customerLabel} onChange={(e) => setDraft({ ...draft, customerLabel: e.target.value })} maxLength={120} /></Field>
+            <Field label="Where did the lead come from?" htmlFor="jb-lead-source">
+              <select id="jb-lead-source" className={inputClass} value={draft.leadSource} onChange={(event) => setDraft({ ...draft, leadSource: event.target.value as ManualLeadSource })}>
+                {Object.entries(manualLeadSources).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </Field>
             <QuickIntake aiAvailable={aiAvailable} onApply={onIntakeApplied} />
             {intakeMsg ? <Notice tone={intakeMsg.tone}>{intakeMsg.text}</Notice> : null}
           </>

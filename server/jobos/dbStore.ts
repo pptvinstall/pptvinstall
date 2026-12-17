@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as s from "@shared/jobos-schema";
 import type { ConfigEvent, IntakeCacheRecord, IntakeSessionRecord, InvoiceRecord, JobActualsRecord, JobRecord, MediaRecord, PaymentRecord, QuoteRecord, QuoteVersionRecord, ShadowSampleRecord, StoredConfig } from "@shared/jobos/types";
@@ -77,6 +77,8 @@ const toJob = (r: typeof s.jobs.$inferSelect): JobRecord => ({
   customerId: r.customerId,
   crmContactId: r.crmContactId,
   source: r.source as JobRecord["source"],
+  leadSource: r.leadSource as JobRecord["leadSource"],
+  workCompletedAt: iso(r.workCompletedAt),
   scheduledFor: iso(r.scheduledFor),
   scope: r.scope as JobRecord["scope"],
   context: r.context as JobRecord["context"],
@@ -221,6 +223,7 @@ export class DbJobOsStore implements JobOsStore {
         customerId: job.customerId ?? null,
         crmContactId: job.crmContactId ?? null,
         source: job.source,
+        leadSource: job.leadSource ?? null,
         scheduledFor: job.scheduledFor ? new Date(job.scheduledFor) : null,
         scope: job.scope,
         context: job.context,
@@ -246,6 +249,15 @@ export class DbJobOsStore implements JobOsStore {
     if (!row) throw new NotFoundError("Job");
     return toJob(row);
   }
+  async markWorkCompleted(id: string) {
+    const [row] = await this.db.update(s.jobs).set({
+      status: sql`case when ${s.jobs.status} in ('invoiced', 'paid') then ${s.jobs.status} else 'completed' end`,
+      workCompletedAt: sql`coalesce(${s.jobs.workCompletedAt}, now())`,
+      updatedAt: new Date(),
+    }).where(and(eq(s.jobs.id, id), ne(s.jobs.status, "cancelled"))).returning();
+    return row ? toJob(row) : null;
+  }
+
   async replaceScopeItems(jobId: string, items: Array<{ kind: "tv" | "extra" | "item"; attributes: unknown }>) {
     await this.db.transaction(async (tx) => {
       await tx.delete(s.scopeItems).where(eq(s.scopeItems.jobId, jobId));
