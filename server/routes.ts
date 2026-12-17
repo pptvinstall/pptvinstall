@@ -16,6 +16,7 @@ import {
   applyDeterministicPricing,
   checkAiQuoteRateLimit,
   getAiQuoteProtectionConfig,
+  ANTHROPIC_MODEL,
   requestAnthropicQuote,
   requestAnthropicText,
   requestAnthropicVision,
@@ -894,16 +895,16 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
   // --- JOB OS (owner pricing/job/invoice tools; admin-token protected, see docs/JOB_OS.md) ---
   const intakeProvider: IntakeProvider = {
     name: "anthropic",
-    model: "claude-sonnet-4-20250514",
+    model: ANTHROPIC_MODEL,
     enabled: () => getAiQuoteProtectionConfig().enabled,
-    complete: (prompt) => requestAnthropicText("Return only valid JSON matching the requested schema.", prompt, 1800),
+    complete: (prompt) => requestAnthropicText("Return only valid JSON matching the requested schema.", prompt, 4_000),
   };
   const jobOsStore = process.env.JOBOS_STORE === "memory" ? new MemoryJobOsStore() : new DbJobOsStore(db);
   const anthropicVision: VisionProvider = {
     name: "anthropic",
-    model: process.env.ANTHROPIC_VISION_MODEL || "claude-sonnet-4-20250514",
+    model: process.env.ANTHROPIC_VISION_MODEL || ANTHROPIC_MODEL,
     enabled: () => getAiQuoteProtectionConfig().enabled,
-    analyze: (images, prompt) => requestAnthropicVision("Return only valid JSON matching the requested schema.", prompt, images, 3_000),
+    analyze: (images, prompt) => requestAnthropicVision("Return only valid JSON matching the requested schema.", prompt, images, 6_000),
   };
   registerJobOsRoutes(app, {
     service: new JobOsService(jobOsStore, {
