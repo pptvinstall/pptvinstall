@@ -12,6 +12,7 @@ import {
   type WallType,
 } from "@/lib/quote-calculator";
 import { getTravelContext } from "@/lib/travel-pricing";
+import { priceReasons } from "@/data/tv-prices";
 import type { WebsiteQuoteSnapshot } from "@shared/pricing/websiteSnapshot";
 
 export type QuoteMode = "form" | "text" | "voice";
@@ -65,10 +66,32 @@ export type QuoteDisplayState = "firm" | "partial" | "review-only";
 
 export function quoteDisplayState(quote: Pick<DisplayQuote, "total" | "requiresReview" | "groups">): QuoteDisplayState {
   if (quote.total <= 0) return "review-only";
-  const hasUnpricedLines = quote.groups.some((group) =>
+  return quote.requiresReview || quoteHasUnpricedLines(quote) ? "partial" : "firm";
+}
+
+/** True when a line still needs a price, so the total is not the whole job. */
+export function quoteHasUnpricedLines(quote: Pick<DisplayQuote, "groups">): boolean {
+  return quote.groups.some((group) =>
     group.items.some((item) => item.lineTotal === 0 && /custom quote|scope review|assessment required|to confirm/i.test(item.name)),
   );
-  return quote.requiresReview || hasUnpricedLines ? "partial" : "firm";
+}
+
+/** "$250+" when the quote includes a starting price, "$200" otherwise. */
+export function quoteTotalLabel(quote: Pick<DisplayQuote, "groups">, total: number): string {
+  const isStarting = quote.groups.some((group) => group.items.some((item) => /starting price/i.test(item.name)));
+  return `${formatPrice(total)}${isStarting ? "+" : ""}`;
+}
+
+/** One plain sentence on why a line costs what it costs. */
+export function lineReason(name: string): string | null {
+  if (/^large tv/i.test(name)) return priceReasons.largeTv;
+  if (/^(over fireplace|fireplace tv)/i.test(name)) return priceReasons.fireplace;
+  if (/^non-drywall/i.test(name)) return priceReasons.masonry;
+  if (/^high-rise/i.test(name)) return priceReasons.steelStud;
+  if (/^outlet behind tv/i.test(name)) return priceReasons.outlet;
+  if (/^heavy-duty mount/i.test(name)) return "A stronger mount for a big, heavy TV. We match it to your TV's weight.";
+  if (/^(fixed|tilting|full motion) mount/i.test(name)) return priceReasons.mount;
+  return null;
 }
 
 export type StandaloneServices = {

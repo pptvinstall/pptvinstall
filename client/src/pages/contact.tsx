@@ -134,7 +134,7 @@ export default function Contact() {
                     <div className="rounded-lg bg-slate-100 p-3 text-blue-600"><Phone className="h-6 w-6" /></div>
                     <div>
                       <h4 className="font-bold text-slate-900">Phone</h4>
-                      <p className="text-sm text-slate-500">Call or text anytime</p>
+                      <p className="text-sm text-slate-500">Call or text us</p>
                       <a href="tel:4047024748" className="text-sm font-bold text-blue-600 hover:underline">404-702-4748</a>
                     </div>
                   </div>

@@ -23,6 +23,18 @@ installBrowserSecurityHeaders(app);
 app.set("trust proxy", 1);
 
 app.use(compression());
+// Quote requests can carry a few shrunk photos. Every other route keeps the small limit.
+// The limiter runs first, so nobody can keep sending large requests.
+const quoteRequestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({ message: "Too many quote requests from this device. Please call or text 404-702-4748." });
+  },
+});
+app.post("/api/quote-request", quoteRequestLimiter, express.json({ limit: "4mb" }));
 app.use(express.json({
   limit: "256kb",
   verify: (req, _res, buf) => {

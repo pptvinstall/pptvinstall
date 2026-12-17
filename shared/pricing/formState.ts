@@ -12,12 +12,15 @@ function mapTv(tv: TVConfig): JobScope["tvs"][number] {
     id: tv.id,
     site: 0,
     sizeBand: tv.size,
+    inches: tv.size === "56+" && typeof tv.exactInches === "number" && tv.exactInches >= 56 && tv.exactInches <= 120 ? Math.floor(tv.exactInches) : undefined,
+    sizeChoice: tv.size === "56+" && typeof tv.exactInches !== "number" ? (tv.sizeChoice ?? undefined) : undefined,
     wall: tv.wallType === "highrise" ? "steel" : tv.wallType,
     location: tv.location,
     mountSource: tv.hasMount ? "customer" : "pptv",
     mountType: tv.hasMount ? null : tv.mountType === "tilting" ? "tilt" : tv.mountType === "fullMotion" ? "full_motion" : "fixed",
     wire: "visible",
     power: tv.wireConcealment ? "outlet" : "existing",
+    ...(tv.cableCover && !tv.wireConcealment ? { wire: "raceway" as const } : {}),
     removal: { tvRemoval: tv.unmounting, mountRemoval: false, remount: false },
   };
 }

@@ -24,10 +24,11 @@ export async function fetchTakenSlots(
   signal?: AbortSignal,
   request: typeof fetch = fetch,
   timeoutMs = 8_000,
+  minutes?: number,
 ): Promise<string[]> {
   const timed = createTimedSignal(signal, timeoutMs);
   try {
-    const response = await request(`/api/availability?date=${encodeURIComponent(date)}`, {
+    const response = await request(`/api/availability?date=${encodeURIComponent(date)}${minutes ? `&minutes=${minutes}` : ""}`, {
       signal: timed.signal,
       cache: "no-store",
     });
@@ -46,10 +47,11 @@ export async function fetchNextAvailableSlot(
   signal?: AbortSignal,
   request: typeof fetch = fetch,
   timeoutMs = 8_000,
+  minutes?: number,
 ): Promise<{ date: string; time: string }> {
   const timed = createTimedSignal(signal, timeoutMs);
   try {
-    const response = await request("/api/next-slot", { signal: timed.signal, cache: "no-store" });
+    const response = await request(`/api/next-slot${minutes ? `?minutes=${minutes}` : ""}`, { signal: timed.signal, cache: "no-store" });
     if (response.status === 404) throw new Error("NO_OPEN_SLOTS");
     if (!response.ok) throw new Error("EARLIEST_AVAILABILITY_FAILED");
     const data: unknown = await response.json();

@@ -1,4 +1,5 @@
 import { pricingData } from "@/data/pricing-data";
+import { tvTierForInches, tvTierForRange, type TvPriceTier, type TvSizeRange } from "@/data/tv-prices";
 import { FAR_ZIP_NOTE, getTravelContext, type TravelTier } from "@/lib/travel-pricing";
 
 export type MountType = "fixed" | "tilting" | "fullMotion";
@@ -15,7 +16,8 @@ export type MoveProjectConfig = {
 };
 
 /** Explicit size answer for a 56"+ TV (Issue #35 review fix): the customer must say which range the TV is in, or that they are not sure. */
-export type TvSizeChoice = "56-85" | "86+" | "unsure";
+/** "86+" is the older, wider answer. It is still accepted so saved quotes and old links keep working. */
+export type TvSizeChoice = TvSizeRange | "86+" | "unsure";
 
 export type TVConfig = {
   id: string;
@@ -27,24 +29,35 @@ export type TVConfig = {
   wireConcealment: boolean;
   outletDistance: "near" | "far" | null;
   unmounting: boolean;
-  /** Explicit 56"+ size-range answer. "86+" routes to custom-quote review; "unsure" routes to size-confirmation review. */
+  /** Explicit 56"+ size-range answer. Sizes over 85" need a model check before booking; "unsure" needs the size confirmed. */
   sizeChoice?: TvSizeChoice | null;
-  /** Exact diagonal in inches when the customer knows it. 86+ routes to custom-quote review (owner rule S-4). */
+  /** Exact diagonal in inches when the customer knows it. 86+ needs a model check before booking. */
   exactInches?: number | null;
   /** Exact TV model, collected for oversize / compatibility review. */
   model?: string | null;
+  /** The customer tapped "I don't know my model number". We get it from a photo or ask them. */
+  modelUnknown?: boolean;
+  /** A plastic cover on the wall that hides the cords. Priced by hand. */
+  cableCover?: boolean;
   /** TV weight in pounds when known (oversize review). */
   weightLbs?: number | null;
   /** VESA pattern (e.g. "600x400") when known (oversize review). */
   vesaPattern?: string | null;
 };
 
-/** Owner rule S-4: TVs at or above this diagonal are never instant-priced; they route to custom-quote review. 85" is NOT oversized. */
+/** TVs this size and up show a price, but need a model and mount check before booking. 85" does not. */
 export const OVERSIZE_THRESHOLD_INCHES = 86;
 
 export function isOversizeTv(tv: Pick<TVConfig, "exactInches" | "sizeChoice">): boolean {
-  if (tv.sizeChoice === "86+") return true;
+  if (tv.sizeChoice && tv.sizeChoice !== "56-85" && tv.sizeChoice !== "unsure") return true;
   return typeof tv.exactInches === "number" && Number.isFinite(tv.exactInches) && tv.exactInches >= OVERSIZE_THRESHOLD_INCHES;
+}
+
+/** The price tier for a TV. An exact size wins. "86+" alone uses the lowest large-TV price as a starting price. */
+export function tvPriceTier(tv: Pick<TVConfig, "exactInches" | "sizeChoice">): TvPriceTier {
+  if (typeof tv.exactInches === "number" && Number.isFinite(tv.exactInches)) return tvTierForInches(tv.exactInches);
+  if (tv.sizeChoice === "86+") return { ...tvTierForRange("86-90"), label: '86"+', startingAt: true };
+  return tvTierForRange(tv.sizeChoice && tv.sizeChoice !== "unsure" ? tv.sizeChoice : "56-85");
 }
 
 export type TvSizeReview = { kind: "oversize" | "unknown" | "contradiction"; detail: string };
@@ -66,17 +79,17 @@ export function tvSizeReview(tv: Pick<TVConfig, "size" | "exactInches" | "sizeCh
     if (tv.size === "56+" && inches < 56) {
       return { kind: "contradiction", detail: `the size range says 56"+ but the exact size is ${inches}"` };
     }
-    if (tv.sizeChoice === "56-85" && inches >= OVERSIZE_THRESHOLD_INCHES) {
-      return { kind: "contradiction", detail: `the size range says 56–85" but the exact size is ${inches}"` };
-    }
-    if (tv.sizeChoice === "86+" && inches < OVERSIZE_THRESHOLD_INCHES) {
-      return { kind: "contradiction", detail: `the size range says 86"+ but the exact size is ${inches}"` };
+    const choice = tv.sizeChoice;
+    const agrees =
+      !choice || choice === "unsure" || (choice === "86+" ? inches >= OVERSIZE_THRESHOLD_INCHES : tvTierForInches(inches).range === choice);
+    if (!agrees) {
+      return { kind: "contradiction", detail: `the size range says ${choice.replace("-", "–")}" but the exact size is ${inches}"` };
     }
   }
   if (isOversizeTv(tv)) {
     return { kind: "oversize", detail: inches !== null ? `${inches}"` : "86 inches or larger" };
   }
-  if (tv.sizeChoice === "unsure") {
+  if (tv.sizeChoice === "unsure" && inches === null) {
     return { kind: "unknown", detail: "exact size not confirmed" };
   }
   return null;
@@ -182,6 +195,8 @@ function getTvSubtitle(tv: TVConfig): string {
         : "Drywall";
   const mountLabel = tv.hasMount
     ? "Customer mount"
+    : isOversizeTv(tv)
+      ? "Heavy-duty mount"
     : tv.mountType === "fullMotion"
       ? "Full Motion mount"
       : tv.mountType === "tilting"
@@ -302,38 +317,22 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
     const sizeReview = tvSizeReview(tv);
     const masonryFireplace = tv.location === "fireplace" && tv.wallType === "brick";
 
-    if (sizeReview) {
-      // Owner rule S-4 + Issue #35 size gate: a TV whose size is oversize,
-      // unconfirmed, or self-contradictory is never instant-priced (no $100
-      // fallback, and a contradictory size is never silently dropped). Mount
-      // and wire work for this TV are part of the review, so they are not
-      // priced here either; unmounting an existing TV below stays standard work.
-      if (sizeReview.kind === "oversize") {
-        const label = typeof tv.exactInches === "number" ? `${tv.exactInches}"` : "86\"+";
+    const tier = tvPriceTier(tv);
+    if (sizeReview && sizeReview.kind !== "oversize") {
+      // An unconfirmed or self-contradictory size is never priced. Mount and wire
+      // work for this TV wait for the size too; removing an old TV below does not.
+      if (sizeReview.kind === "unknown") {
         items.push({
-          name: `Oversized TV (${label}) — custom quote, review required`,
+          name: "TV size to confirm — custom quote",
           price: 0,
           qty: 1,
           lineTotal: 0,
         });
         reviewReasons.push(
-          `TV ${index + 1} (${label}): TVs 86 inches and larger are custom-quoted after we confirm the exact model, weight, VESA pattern, mount/load compatibility, access, and whether a helper is needed.`,
+          `TV ${index + 1}: the size is not confirmed yet. The price depends on the size, so we'll confirm it with you first.`,
         );
         flags.add(
-          `TV ${index + 1} is ${label}. TVs 86"+ never get an instant price — we'll review the model, weight, VESA pattern, and mount compatibility and send a custom quote. Any mount or wire work for this TV is confirmed in that review.`,
-        );
-      } else if (sizeReview.kind === "unknown") {
-        items.push({
-          name: "TV size to confirm — custom quote if it is 86 inches or larger",
-          price: 0,
-          qty: 1,
-          lineTotal: 0,
-        });
-        reviewReasons.push(
-          `TV ${index + 1}: the exact size is not confirmed yet. TVs 86 inches and larger are custom-quoted, so we'll confirm the size before a final price.`,
-        );
-        flags.add(
-          `TV ${index + 1}: exact size not confirmed. If it is 86 inches or larger it will be custom-quoted after a compatibility review.`,
+          `TV ${index + 1}: size not confirmed. Measure corner to corner, or check the box or the sticker on the back.`,
         );
       } else {
         items.push({
@@ -350,14 +349,13 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
         );
       }
     } else {
-      const baseMountPrice =
-        tv.location === "fireplace"
-          ? pricingData.tvMounting.fireplace.price
-          : pricingData.tvMounting.standard.price;
+      const isLarge = tier.needsModelCheck;
+      const baseMountPrice = tier[tv.location];
 
       items.push({
-        name:
-          tv.location === "fireplace"
+        name: isLarge
+          ? `${tv.location === "fireplace" ? "Large TV Over Fireplace" : "Large TV Mounting"} (${tier.label})${tier.startingAt ? " — starting price" : ""}`
+          : tv.location === "fireplace"
             ? pricingData.tvMounting.fireplace.name
             : pricingData.tvMounting.standard.name,
         price: baseMountPrice,
@@ -386,7 +384,21 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
         positiveSubtotal += pricingData.tvMounting.highRise.price;
       }
 
-      if (!tv.hasMount && tv.mountType) {
+      if (isLarge) {
+        const label = typeof tv.exactInches === "number" ? `${tv.exactInches}"` : tier.label;
+        const model = tv.model?.trim();
+        reviewReasons.push(
+          `TV ${index + 1} (${label}): we check the TV model, weight and mount fit before we confirm your booking.${model ? "" : " We still need the model number. A photo of the sticker on the back works."}`,
+        );
+      }
+
+      if (isLarge && !tv.hasMount) {
+        // Our regular mounts are not assumed to hold a TV this size.
+        const heavyDuty = pricingData.tvMounts.heavyDuty;
+        items.push({ name: `${heavyDuty.name} — starting price`, price: heavyDuty.price, qty: 1, lineTotal: heavyDuty.price });
+        positiveSubtotal += heavyDuty.price;
+        reviewReasons.push(`TV ${index + 1}: we pick a mount rated for your TV's weight, then confirm its price.`);
+      } else if (!tv.hasMount && tv.mountType) {
         const mountPrice = getMountPrice(tv.size, tv.mountType);
         items.push({
           name: getMountLabel(tv.size, tv.mountType),
@@ -429,15 +441,20 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
         }
       }
 
+      if (tv.cableCover && !tv.wireConcealment) {
+        items.push({ name: "Cable cover on the wall — custom quote", price: 0, qty: 1, lineTotal: 0 });
+        reviewReasons.push(`TV ${index + 1}: the cable cover price depends on the length and path. We'll send you that price.`);
+      }
+
       if (masonryFireplace) {
         // Owner rule S-2: brick/stone fireplaces START at the $200 fireplace price —
         // no universal surcharge — but the total is a starting price, not a firm
         // quote, until a photo review confirms the surface difficulty.
         reviewReasons.push(
-          `TV ${index + 1}: brick/stone fireplace mounting starts at $200. The final price is confirmed after a quick photo review of the fireplace surface.`,
+          `TV ${index + 1}: brick/stone fireplace mounting starts at $${baseMountPrice}. The final price is confirmed after a quick photo review of the fireplace surface.`,
         );
         flags.add(
-          `TV ${index + 1}: brick/stone fireplace mounting starts at $200. Please have photos of the fireplace and wall ready — we'll confirm the final price after a quick photo review before booking.`,
+          `TV ${index + 1}: brick/stone fireplace mounting starts at $${baseMountPrice}. Please have photos of the fireplace and wall ready — we'll confirm the final price after a quick photo review before booking.`,
         );
       }
     }

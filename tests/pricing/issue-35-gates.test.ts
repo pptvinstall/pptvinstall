@@ -21,7 +21,7 @@ import {
 
 // Issue #35 implementation gates (owner decisions 2026-11-26):
 //  S-2 masonry fireplaces start at $200 + photo review (no universal $250)
-//  S-4 TVs 86"+ route to custom-quote review (85" is NOT oversized)
+//  S-4 TVs 86"+ are priced by size and need a model check before booking (85" is NOT oversized)
 //  S-9 $100 minimum per house/visit; shared-visit add-ons stay ~$50
 
 function tv(overrides: Partial<TVConfig> = {}): TVConfig {
@@ -111,19 +111,16 @@ test("issue-35 S-4: 85 inches is NOT oversized — normal $100 pricing, no revie
   assert.equal(isOversizeTv(tv({ exactInches: 86 })), true);
 });
 
-test("issue-35 S-4: 98-inch TV with no model gets NO instant price and routes to review", () => {
+test("98-inch TV with no model shows its price, asks for the model, and needs review", () => {
   const quote = calculateQuote(state([tv({ exactInches: 98 })]));
-  assert.equal(quote.total, 0);
+  assert.equal(quote.total, 225);
   assert.equal(quote.requiresReview, true);
-  assert.ok(quote.reviewReasons?.some((r) => /VESA/i.test(r)));
-  const line = quote.groups[0]?.items[0];
-  assert.equal(line?.lineTotal, 0);
-  assert.match(line?.name ?? "", /custom quote/i);
+  assert.ok(quote.reviewReasons?.some((r) => /model number/i.test(r)));
 });
 
 test("issue-35 S-4: oversize TV does not drag a standard TV into review pricing", () => {
   const quote = calculateQuote(state([tv({ id: "a" }), tv({ id: "b", exactInches: 98 })]));
-  assert.equal(quote.total, 100);
+  assert.equal(quote.total, 325);
   assert.equal(quote.groups[0]?.subtotal, 100);
   assert.equal(quote.requiresReview, true);
 });
@@ -179,7 +176,7 @@ test("issue-35 S-4/S-9: public schema carries exactInches and the catalog quote 
     stage: "review",
   });
   const catalog = catalogPublicQuote(req);
-  assert.equal(catalog.totalCents, 0);
+  assert.equal(catalog.totalCents, 22_500);
   assert.equal(catalog.requiresReview, true);
   const scope = publicRequestToScope(req);
   assert.equal(scope.tvs[0]?.inches, 98);

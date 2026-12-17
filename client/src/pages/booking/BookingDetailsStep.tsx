@@ -6,17 +6,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-import type { Details } from "@/pages/booking/shared";
+import { cn } from "@/lib/utils";
+import { EXTRA_SERVICES, type Details } from "@/pages/booking/shared";
 
 type Props = {
   details: Details;
   errors: Partial<Record<keyof Details, string>>;
   setDetails: React.Dispatch<React.SetStateAction<Details>>;
+  extras: string[];
+  setExtras: React.Dispatch<React.SetStateAction<string[]>>;
   onBack: () => void;
   onContinue: () => void;
 };
 
-export default function BookingDetailsStep({ details, errors, setDetails, onBack, onContinue }: Props) {
+export default function BookingDetailsStep({ details, errors, setDetails, extras, setExtras, onBack, onContinue }: Props) {
   return (
     <div className="space-y-6">
       <Button variant="ghost" className="pl-0" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Back to date and time</Button>
@@ -52,6 +55,20 @@ export default function BookingDetailsStep({ details, errors, setDetails, onBack
             <Label htmlFor="booking-zipCode">ZIP code</Label>
             <Input id="booking-zipCode" name="zipCode" autoComplete="postal-code" aria-invalid={Boolean(errors.zipCode)} aria-describedby={errors.zipCode ? "booking-zipCode-error" : undefined} value={details.zipCode} maxLength={5} inputMode="numeric" onChange={(event) => setDetails((current) => ({ ...current, zipCode: event.target.value.replace(/\D/g, "").slice(0, 5) }))} className="h-12 rounded-xl" />
             {errors.zipCode ? <p id="booking-zipCode-error" className="text-sm text-red-600">{errors.zipCode}</p> : null}
+          </div>
+          <div className="space-y-2 md:col-span-2" data-testid="booking-extras">
+            <p className="text-sm font-medium text-slate-900">Need anything else? (optional)</p>
+            <div className="flex flex-wrap gap-2">
+              {EXTRA_SERVICES.map((extra) => {
+                const on = extras.includes(extra);
+                return (
+                  <button key={extra} type="button" aria-pressed={on} onClick={() => setExtras((current) => (on ? current.filter((item) => item !== extra) : [...current, extra]))} className={cn("min-h-11 rounded-full border px-4 text-sm font-semibold", on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white text-slate-800")}>
+                    {on ? "✓ " : "+ "}{extra}
+                  </button>
+                );
+              })}
+            </div>
+            {extras.length ? <p className="text-sm text-slate-600">We&apos;ll text you a price for this first. It isn&apos;t in your total yet, and it may need more time.</p> : null}
           </div>
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="booking-notes">Special instructions / notes</Label>

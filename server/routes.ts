@@ -1,3 +1,6 @@
+import { quotePhotos } from "./services/quotePhotos";
+import { blockedStarts, LEGACY_BLOCK_MINUTES, needsSecondInstaller, savedBlockMinutes, stampSchedule, startFits, startsForDate } from "@shared/schedule";
+import { bookingNeedsReview, promoAppliedTwice } from "@shared/booking-review";
 import { signedDollars } from "@shared/signed-dollars";
 import type { Express, NextFunction, Request, Response } from "express";
 import { createServer, type Server } from "http";
@@ -241,33 +244,10 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
   }
   
   // --- HELPER: GET SLOTS FOR A SPECIFIC DATE ---
-  function getSlots(date: Date) {
-    const isWeekend = date.getDay() === 0 || date.getDay() === 6;
-    if (!isWeekend) {
-      return ["5:30 PM", "6:00 PM", "6:30 PM", "7:00 PM"];
-    }
-
-    const slots: string[] = [];
-    for (let hour = 11; hour <= 19; hour += 1) {
-      slots.push(format(new Date(2026, 0, 1, hour, 0), "h:mm a"));
-      if (hour < 19) {
-        slots.push(format(new Date(2026, 0, 1, hour, 30), "h:mm a"));
-      }
-    }
-    return slots;
-  }
-
-
-  function getAvailableSlots(date: Date, bookedSlots: string[]) {
-    const now = new Date();
-    const dateKey = format(date, "yyyy-MM-dd");
-    const isToday = dateKey === atlantaDateKey(now);
-    let allSlots = getSlots(date);
-    if (isToday) {
-      const twoHoursFromNow = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-      allSlots = allSlots.filter((slot) => atlantaSlotInstant(dateKey, slot) >= twoHoursFromNow);
-    }
-    return allSlots.filter((slot) => !bookedSlots.includes(slot));
+  // Job length asked for by the booking page. Unknown or silly values use the old two hours.
+  function requestedMinutes(value: unknown): number {
+    const minutes = Number(value);
+    return Number.isInteger(minutes) && minutes >= 30 && minutes <= 720 ? minutes : LEGACY_BLOCK_MINUTES;
   }
 
   // --- 1. FIND NEXT AVAILABLE SLOT (SERVER SIDE LOGIC) ---
@@ -275,17 +255,17 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     try {
       const todayKey = atlantaDateKey();
       const horizonEnd = addDateKeyDays(todayKey, 14);
-      const takenSlotsByDate = await storage.getTakenSlotsByDateRange(todayKey, horizonEnd);
+      const minutes = requestedMinutes(req.query.minutes);
+      const bookingsByDate = await storage.getBookingsByDateRange(todayKey, horizonEnd);
       let foundSlot = null;
       let foundDate = null;
 
       for (let i = 0; i <= 14; i++) {
         const dateStr = addDateKeyDays(todayKey, i);
-        const targetDate = new Date(`${dateStr}T12:00:00`);
-
-        const takenOnDay = takenSlotsByDate[dateStr] ?? [];
-
-        const firstFree = getAvailableSlots(targetDate, takenOnDay)[0];
+        const blocked = blockedStarts(dateStr, minutes, bookingsByDate[dateStr] ?? []);
+        const firstFree = startsForDate(dateStr).find(
+          (slot) => !blocked.includes(slot) && (i > 0 || atlantaSlotInstant(dateStr, slot).getTime() >= Date.now() + 2 * 60 * 60 * 1000),
+        );
 
         if (firstFree) {
           foundSlot = firstFree;
@@ -312,8 +292,8 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       if (!date) return res.json([]);
       if (!isValidDateKey(date)) return res.status(400).json({ message: "Invalid date." });
 
-      const takenSlotsByDate = await storage.getTakenSlotsByDateRange(date, date);
-      res.json(takenSlotsByDate[date] ?? []);
+      const bookingsByDate = await storage.getBookingsByDateRange(date, date);
+      res.json(blockedStarts(date, requestedMinutes(req.query.minutes), bookingsByDate[date] ?? []));
     } catch (error) {
       res.status(500).json([]);
     }
@@ -416,18 +396,23 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
           return res.status(400).json({ message: "The quote attached to this booking could not be verified. Please rebuild your quote and try again." });
         }
       }
+      if (bookingNeedsReview(rawBreakdown)) {
+        return res.status(400).json({ message: "We need to check a few details before this job can be booked. Send us your quote, or call 404-702-4748." });
+      }
+      if (promoAppliedTwice(rawBreakdown)) {
+        return res.status(400).json({ message: "The promo code can only be used once. Please build your quote again." });
+      }
       const data = insertBookingSchema.parse(req.body);
       if (!isValidDateKey(data.preferredDate)) {
         return res.status(400).json({ message: "Please select a valid appointment date." });
       }
-      const requestedDate = new Date(`${data.preferredDate}T12:00:00`);
       const todayKey = atlantaDateKey();
 
       if (data.preferredDate < todayKey) {
         return res.status(400).json({ message: "Please select a future appointment date." });
       }
 
-      if (!getSlots(requestedDate).includes(data.appointmentTime)) {
+      if (!startsForDate(data.preferredDate).includes(data.appointmentTime)) {
         return res.status(400).json({ message: "That appointment time is outside our available hours." });
       }
 
@@ -438,10 +423,16 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
         return res.status(409).json({ message: "Same-day appointments require at least two hours notice." });
       }
 
+      // The server sets the job length and crew flag. It never trusts the browser for them.
+      data.pricingBreakdown = stampSchedule(data.pricingBreakdown);
+      if (!startFits(data.appointmentTime, savedBlockMinutes(data.pricingBreakdown), [])) {
+        return res.status(409).json({ message: "This job would run past 9:00 PM. Pick an earlier time or a weekend." });
+      }
+
       const booking = await storage.createBookingIfAvailable(data);
       if (!booking) {
         console.log(`Blocked duplicate booking for ${data.preferredDate} @ ${data.appointmentTime}`);
-        return res.status(409).json({ message: "That time slot was just booked. Please select another time." });
+        return res.status(409).json({ message: "That time no longer works for this job. Please pick another time." });
       }
 
       // CRM capture only: transactional booking emails/texts remain separate from marketing consent.
@@ -534,6 +525,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
         zip: booking.zipCode,
         summary,
         total: Number(booking.pricingTotal || 0),
+        minutes: savedBlockMinutes(booking.pricingBreakdown),
       });
 
       res.setHeader("Cache-Control", "private, no-store");
@@ -557,6 +549,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       requiresReview,
       reviewReasons,
       flags,
+      photos,
     } = req.body as {
       name?: string;
       phone?: string;
@@ -567,6 +560,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       requiresReview?: boolean;
       reviewReasons?: string[];
       flags?: string[];
+      photos?: unknown;
     };
 
     if (!name || !phone || quoteTotal === undefined || !Array.isArray(quoteItems)) {
@@ -595,9 +589,16 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       `\nServices:\n${itemsList}\n\n` +
       `Summary: ${quoteSummary ?? "No summary provided."}`;
 
+    // Photos are checked and re-saved as plain JPEGs (no location data) before they are emailed.
+    // A bad photo never loses the customer's request.
+    const { attachments, failed: photosFailed } = await quotePhotos(photos);
+    const photoBlock = attachments.length || photosFailed
+      ? `\nPhotos attached: ${attachments.length}${photosFailed ? ` (${photosFailed} could not be opened; ask for it by text)` : ""}\n`
+      : "";
+
     const customerMessage =
       `Hey ${name}! We got your quote request for $${quoteTotal}. ` +
-      `We'll reach out within 2 hours to schedule your install. ` +
+      `We'll contact you to confirm the details and set up your install. ` +
       `Questions? Call 404-702-4748. - Picture Perfect TV Install`;
 
     try {
@@ -616,10 +617,11 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
           from: process.env.EMAIL_FROM || "Picture Perfect TV Install <pptvinstall@gmail.com>",
           to: process.env.ADMIN_EMAIL || "pptvinstall@gmail.com",
           subject: `${requiresReview ? "[REVIEW] " : ""}New Quote Request - ${name} - $${quoteTotal}`,
-          text: ownerMessage,
+          text: ownerMessage + photoBlock,
+          attachments,
         });
 
-        return res.json({ success: true, method: "email" });
+        return res.json({ success: true, method: "email", photosFailed });
       } catch (emailError) {
         console.error("Quote request email failed:", emailError);
         return res.status(500).json({ success: false, error: "Could not send notification" });
@@ -811,14 +813,13 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       if (!isValidDateKey(preferredDate)) {
         return res.status(400).json({ message: "Please choose a valid appointment date." });
       }
-      const requestedDate = new Date(`${preferredDate}T12:00:00`);
       const todayKey = atlantaDateKey();
 
       if (preferredDate < todayKey) {
         return res.status(400).json({ message: "Appointments cannot be moved to a past date." });
       }
 
-      if (!getSlots(requestedDate).includes(appointmentTime)) {
+      if (!startsForDate(preferredDate).includes(appointmentTime)) {
         return res.status(400).json({ message: "That time is outside the current booking hours." });
       }
 
@@ -831,7 +832,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
 
       const updated = await storage.rescheduleBookingIfAvailable(id, preferredDate, appointmentTime);
       if (!updated) {
-        return res.status(409).json({ message: "That time is already booked. Choose another slot." });
+        return res.status(409).json({ message: "That time is too close to another job, or the job would run past 9:00 PM. Choose another time." });
       }
 
       sendRescheduleEmail(updated).catch((error) => console.error("Reschedule email error:", error));

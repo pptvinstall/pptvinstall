@@ -2,6 +2,8 @@ import { signedDollars } from "@shared/signed-dollars";
 import { format } from "date-fns";
 import { ArrowLeft, CalendarDays, CheckCircle2, Loader2, MapPin } from "lucide-react";
 
+import ReviewCard from "@/components/ReviewCard";
+import { blockLabel } from "@shared/schedule";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -16,6 +18,7 @@ type Props = {
   pendingQuote: PendingQuote | null;
   reviewItems: ReviewItem[];
   estimatedTotal: number;
+  jobMinutes: number;
   isSubmitting: boolean;
   onBack: () => void;
   onSubmit: () => void;
@@ -28,6 +31,7 @@ export default function BookingReviewStep({
   pendingQuote,
   reviewItems,
   estimatedTotal,
+  jobMinutes,
   isSubmitting,
   onBack,
   onSubmit,
@@ -38,13 +42,14 @@ export default function BookingReviewStep({
       <Card className="rounded-[28px] p-6 shadow-sm">
         <div className="space-y-2">
           <h1 className="text-3xl font-extrabold text-slate-900">Review and confirm</h1>
-          <p className="text-slate-500">No payment required now. We confirm within 1 hour.</p>
+          <p className="text-slate-500">You don&apos;t pay now. We&apos;ll contact you to confirm your appointment.</p>
         </div>
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <div className="space-y-6">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <div className="flex items-center gap-2 text-slate-900"><CalendarDays className="h-4 w-4 text-blue-600" /><span className="font-semibold">Appointment</span></div>
               <p className="mt-2 text-sm text-slate-700">{date ? format(date, "EEEE, MMMM d, yyyy") : ""} at {time}</p>
+              <p className="mt-1 text-sm text-slate-500">Time set aside: up to {blockLabel(jobMinutes)}</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <div className="flex items-center gap-2 text-slate-900"><MapPin className="h-4 w-4 text-blue-600" /><span className="font-semibold">Customer details</span></div>
@@ -54,7 +59,7 @@ export default function BookingReviewStep({
                 <p>{details.email}</p>
                 <p>{details.streetAddress}</p>
                 <p>{details.city}, {details.state} {details.zipCode}</p>
-                <p>{details.notes.trim() || "No special instructions provided."}</p>
+                <p className="whitespace-pre-line">{details.notes.trim() || "No special instructions provided."}</p>
               </div>
             </div>
           </div>
@@ -73,7 +78,7 @@ export default function BookingReviewStep({
             </div>
             <div className="rounded-2xl bg-slate-900 p-5 text-white">
               <div className="flex items-center justify-between text-sm"><span className="text-slate-300">Estimated total</span><span className="text-2xl font-extrabold">${estimatedTotal}</span></div>
-              <p className="mt-3 text-xs text-slate-300">No payment required now. We confirm within 1 hour.</p>
+              <p className="mt-3 text-xs text-slate-300">You don&apos;t pay now. We&apos;ll contact you to confirm your appointment.</p>
             </div>
           </div>
         </div>
@@ -81,6 +86,7 @@ export default function BookingReviewStep({
           <Button className="h-14 rounded-2xl bg-green-600 px-8 text-base font-bold text-white hover:bg-green-500" disabled={isSubmitting} onClick={onSubmit}>{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}Confirm my booking</Button>
         </div>
       </Card>
+      <ReviewCard />
     </div>
   );
 }

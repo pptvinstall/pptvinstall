@@ -1,5 +1,6 @@
 import { type Booking, type InsertBooking } from "@shared/schema";
-import { groupTakenSlotsByDate, isTakenBookingInDateRange, type TakenSlotsByDate } from "./bookingAvailability";
+import { groupBookingsByDate, isTakenBookingInDateRange, type BookingsByDate } from "./bookingAvailability";
+import { savedBlockMinutes, startFits } from "@shared/schedule";
 import { DatabaseStorage } from "./storage.db";
 export type { TakenSlotsByDate } from "./bookingAvailability";
 
@@ -10,7 +11,7 @@ export interface IStorage {
   createBookingIfAvailable(booking: InsertBooking): Promise<Booking | null>;
   getBookingById(id: number): Promise<Booking | null>;
   getAllBookings(): Promise<Booking[]>;
-  getTakenSlotsByDateRange(startDate: string, endDate: string): Promise<TakenSlotsByDate>;
+  getBookingsByDateRange(startDate: string, endDate: string): Promise<BookingsByDate>;
   rescheduleBookingIfAvailable(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null>;
   updateBooking(id: number, updates: Partial<Booking>): Promise<Booking>;
 }
@@ -47,14 +48,11 @@ export class MemStorage implements IStorage {
   }
 
   async createBookingIfAvailable(insertBooking: InsertBooking): Promise<Booking | null> {
-    const isTaken = Array.from(this.bookings.values()).some(
-      (booking) =>
-        booking.preferredDate === insertBooking.preferredDate &&
-        booking.appointmentTime === insertBooking.appointmentTime &&
-        booking.status !== "cancelled",
+    const sameDay = Array.from(this.bookings.values()).filter(
+      (booking) => booking.preferredDate === insertBooking.preferredDate && booking.status !== "cancelled",
     );
 
-    if (isTaken) return null;
+    if (!startFits(insertBooking.appointmentTime, savedBlockMinutes(insertBooking.pricingBreakdown), sameDay)) return null;
     return this.createBooking(insertBooking);
   }
 
@@ -66,25 +64,20 @@ export class MemStorage implements IStorage {
     return Array.from(this.bookings.values());
   }
 
-  async getTakenSlotsByDateRange(startDate: string, endDate: string): Promise<TakenSlotsByDate> {
-    return groupTakenSlotsByDate(Array.from(this.bookings.values())
-      .filter((booking) => isTakenBookingInDateRange(booking, startDate, endDate))
-      .map(({ preferredDate, appointmentTime }) => ({ preferredDate, appointmentTime })));
+  async getBookingsByDateRange(startDate: string, endDate: string): Promise<BookingsByDate> {
+    return groupBookingsByDate(Array.from(this.bookings.values())
+      .filter((booking) => isTakenBookingInDateRange(booking, startDate, endDate)));
   }
 
   async rescheduleBookingIfAvailable(id: number, preferredDate: string, appointmentTime: string): Promise<Booking | null> {
     const booking = this.bookings.get(id);
     if (!booking) throw new Error("Booking not found");
 
-    const isTaken = Array.from(this.bookings.entries()).some(
-      ([otherId, other]) =>
-        otherId !== id &&
-        other.preferredDate === preferredDate &&
-        other.appointmentTime === appointmentTime &&
-        other.status !== "cancelled",
-    );
+    const sameDay = Array.from(this.bookings.entries())
+      .filter(([otherId, other]) => otherId !== id && other.preferredDate === preferredDate && other.status !== "cancelled")
+      .map(([, other]) => other);
 
-    if (isTaken) return null;
+    if (!startFits(appointmentTime, savedBlockMinutes(booking.pricingBreakdown), sameDay)) return null;
 
     const updated = { ...booking, preferredDate, appointmentTime };
     this.bookings.set(id, updated);

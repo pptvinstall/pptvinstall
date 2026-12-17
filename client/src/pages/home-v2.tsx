@@ -1,3 +1,4 @@
+import TvPriceTable from "@/components/pricing/TvPriceTable";
 import { lazy, Suspense } from "react";
 import { Link } from "wouter";
 import {
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { customerReviews } from "@/data/reviews";
 import { GOOGLE_REVIEWS_URL, GOOGLE_REVIEW_COUNT } from "@/lib/business";
 
 const QuoteTool = lazy(() => import("@/components/ui/QuoteTool"));
@@ -83,27 +85,6 @@ const gallery = [
   {
     src: "/images/my-work/01739ae21f82c211e1f5709ff11676ccdccc66262c.jpg",
     alt: "Bedroom TV installation on a dark accent wall with blue lighting",
-  },
-];
-
-const reviews = [
-  {
-    quote:
-      "Service was great and price was great. He was prompt and communication was perfect. He has did 3 prior installs and will be doing more in the near future.",
-    name: "Sean Solomon",
-    service: "Repeat customer",
-  },
-  {
-    quote:
-      "Justin walked me through all the TV mounting options he offered and explained each one. He mounted two TVs for me at a good price for the high quality work that was done.",
-    name: "Josh B",
-    service: "Multi-TV mount",
-  },
-  {
-    quote:
-      "Amazing!!! Justin did an amazing job and had great customer service! Completed the installation in a timely manner. Will definitely recommend to family/friends in the area!",
-    name: "Khamari Whaley",
-    service: "TV installation",
   },
 ];
 
@@ -304,7 +285,7 @@ export default function HomeV2() {
               <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-blue-400">Simple pricing</p>
               <h2 className="mt-3 text-3xl font-black tracking-tight md:text-5xl">Start at $100. Add only what your setup needs.</h2>
               <p className="mt-5 max-w-xl text-base leading-7 text-slate-300">
-                Standard mounting is the baseline. Fireplace placement, specialty walls, outlets, dismounts, remounts, and other add-ons are handled as part of the same quote instead of making you guess from a giant menu.
+                The price depends on your TV size, your wall and any extras you want. Our quote tool shows every line before you book.
               </p>
               <Button type="button" onClick={scrollToQuote} className="mt-7 h-12 rounded-xl bg-white px-6 font-extrabold text-slate-950 hover:bg-slate-100">
                 Price my setup
@@ -312,19 +293,7 @@ export default function HomeV2() {
               </Button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[
-                ["$100", "Standard mounting starts here"],
-                ["Upfront", "Itemized estimate before booking"],
-                ["Flexible", "One TV, multiple TVs, or move-day jobs"],
-                ["Direct", "Call or text if the estimator needs context"],
-              ].map(([value, label]) => (
-                <div key={value + label} className="rounded-[28px] border border-white/10 bg-white/5 p-6">
-                  <div className="text-3xl font-black text-white">{value}</div>
-                  <div className="mt-2 text-sm leading-6 text-slate-300">{label}</div>
-                </div>
-              ))}
-            </div>
+            <TvPriceTable />
           </div>
         </div>
       </section>
@@ -376,7 +345,7 @@ export default function HomeV2() {
           </div>
 
           <div className="mt-10 grid gap-4 lg:grid-cols-3">
-            {reviews.map((review) => (
+            {customerReviews.map((review) => (
               <figure key={review.name} className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
                 <div className="flex gap-1 text-amber-500" aria-label="5 out of 5 stars">
                   {[0, 1, 2, 3, 4].map((star) => (
