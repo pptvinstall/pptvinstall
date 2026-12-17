@@ -57,11 +57,11 @@ test("issue-35 S-10: brick fireplace scope re-prices to the $200 start with revi
   assert.equal(out.requiresReview, true);
 });
 
-test("issue-35 S-10: 98-inch scope yields no instant price and requires review", () => {
+test("issue-35 S-10: 98-inch scope uses the size price, not the AI price, and requires review", () => {
   const scope = structuredClone(oneTvScope);
   scope.form.tvs[0] = { ...scope.form.tvs[0], exactInches: 98, model: "Samsung QN90C" } as typeof scope.form.tvs[0];
   const out = JSON.parse(applyDeterministicPricing(aiContent(scope, 100))) as { total: number; requiresReview: boolean };
-  assert.equal(out.total, 0);
+  assert.equal(out.total, 225);
   assert.equal(out.requiresReview, true);
 });
 

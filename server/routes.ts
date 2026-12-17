@@ -1,3 +1,4 @@
+import { bookingNeedsReview } from "@shared/booking-review";
 import { signedDollars } from "@shared/signed-dollars";
 import type { Express, NextFunction, Request, Response } from "express";
 import { createServer, type Server } from "http";
@@ -416,6 +417,9 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
           return res.status(400).json({ message: "The quote attached to this booking could not be verified. Please rebuild your quote and try again." });
         }
       }
+      if (bookingNeedsReview(rawBreakdown)) {
+        return res.status(400).json({ message: "We need to check a few details before this job can be booked. Send us your quote, or call 404-702-4748." });
+      }
       const data = insertBookingSchema.parse(req.body);
       if (!isValidDateKey(data.preferredDate)) {
         return res.status(400).json({ message: "Please select a valid appointment date." });
@@ -597,7 +601,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
 
     const customerMessage =
       `Hey ${name}! We got your quote request for $${quoteTotal}. ` +
-      `We'll reach out within 2 hours to schedule your install. ` +
+      `We'll contact you to confirm the details and set up your install. ` +
       `Questions? Call 404-702-4748. - Picture Perfect TV Install`;
 
     try {

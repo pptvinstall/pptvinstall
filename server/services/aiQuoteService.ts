@@ -1,3 +1,4 @@
+import { tierPriceLabel, tvPriceTiers } from "../../client/src/data/tv-prices";
 import "../env";
 import { pricingData } from "../../client/src/data/pricing-data";
 import { catalogPublicQuoteResult, publicQuoteRequestSchema } from "../../shared/pricing/publicQuote";
@@ -48,6 +49,11 @@ export function getAiQuoteProtectionConfig() {
   };
 }
 
+const TV_SIZE_CHOICES = ["56-85", "86-90", "91-98", "99+", "86+", "unsure"] as const;
+function isTvSizeChoice(value: unknown): value is (typeof TV_SIZE_CHOICES)[number] {
+  return (TV_SIZE_CHOICES as readonly unknown[]).includes(value);
+}
+
 export function buildAiQuotePrompt(message: string): string {
   return [
     "You are a pricing assistant for Picture Perfect TV Install.",
@@ -60,14 +66,16 @@ export function buildAiQuotePrompt(message: string): string {
     "Evaluate wall type, fireplace risk, and wire concealment per TV group, not globally across the whole job.",
     "A fireplace TV should use one coherent fireplace pricing path per TV. Do not stack Standard TV Mounting, Over Fireplace TV Mounting, and Non-Drywall add-on together for the same fireplace TV.",
     "For a TV over a brick fireplace with a customer-provided mount, prefer a single fireplace mounting line item such as 'Fireplace TV Mounting (Customer's Mount)' rather than overlapping complexity lines.",
-    "Fireplace mounting starts at $200 on any surface and is the complete starting charge for that fireplace TV. Do not add a separate non-drywall or brick/masonry surcharge to the same fireplace TV. On drywall the $200 fireplace price is firm. For a brick or stone fireplace, $200 is a STARTING price only: add a flag asking the customer for photos of the fireplace and stating the final price is confirmed after a quick photo review — never present a brick/stone fireplace total as final.",
+    "Fireplace mounting for TVs up to 85 inches starts at $200 on any surface and is the complete starting charge for that fireplace TV. Do not add a separate non-drywall or brick/masonry surcharge to the same fireplace TV. On drywall the $200 fireplace price is firm. For a brick or stone fireplace, $200 is a STARTING price only: add a flag asking the customer for photos of the fireplace and stating the final price is confirmed after a quick photo review — never present a brick/stone fireplace total as final.",
     "Do not apply automatic discounts. Set quote-level discount to 0 unless an explicitly approved promotion is provided in the customer request.",
     "Multi-TV, repeat-customer, referral, mount-bundle, and multi-outlet discounts are owner-approved case-by-case and must never be invented by the quote assistant.",
-    "Custom-quote policy: soundbars, outdoor installs, commercial work, projector/projector-screen assistance, selective smart-home devices, unusual specialty finishes, very large TVs, helper-required jobs, troubleshooting, and complex high-rise access must NOT receive an invented fixed price.",
-    "A TV the customer describes as 86 inches or larger must NEVER receive a fixed mounting price: use a $0 line item ending in '— custom quote', record its exactInches and model in the scope object, and add a flag that we confirm the exact model, weight, VESA pattern, and mount compatibility before quoting. 85 inches and smaller follows normal pricing.",
-    "For every TV that is 56 inches or larger, also record sizeChoice in the scope object: \"56-85\" when the customer places it in that range, \"86+\" when it is 86 inches or larger, and \"unsure\" when the customer has not confirmed the size range. Never guess a size range the customer did not state.",
+    "Custom-quote policy: soundbars, outdoor installs, commercial work, projector/projector-screen assistance, selective smart-home devices, unusual specialty finishes, helper-required jobs, networking, furniture assembly, troubleshooting, and complex high-rise access must NOT receive an invented fixed price.",
+    `TV mounting price by size, standard wall / above a drywall fireplace: ${tvPriceTiers.map((tier) => `${tier.label} ${tierPriceLabel(tier, "standard")} / ${tierPriceLabel(tier, "fireplace")}`).join("; ")}. The website sets the final numbers from the scope object.`,
+    "For any TV 86 inches or larger, record exactInches and model in the scope object when the customer gave them. If the model is missing, ask for the TV model number in followUp. Never say a TV this size is confirmed or ready to book: the model, weight and mount are checked first.",
+    'For every TV that is 56 inches or larger, also record sizeChoice in the scope object: "56-85", "86-90", "91-98" or "99+" when the customer states a size in that range, "86+" when they only say it is over 85 inches, and "unsure" when they have not given a size. Never guess a size the customer did not state.',
     "For a custom-quote item, include a $0 line item whose name ends with '— custom quote' and add a flag explaining what must be reviewed.",
-    "PPTVInstall is not a general handyman service. Do not quote furniture assembly, shelves, mirrors, ceiling fans, TV repair, or broad electrical/home-theater wiring as standard services.",
+    "Furniture assembly, shelves, mirrors and other specialty work are custom quotes: $0 line item, never a price. We do not do TV repair or broad electrical/home-theater wiring.",
+    "A service visit starts at $100. Never mention a lower minimum: only the owner can approve one.",
     "Travel policy: never add an automatic mileage or ZIP travel fee. Distance, route fit, access, schedule, and total ticket are reviewed case-by-case before final booking.",
     "If fireplace wire concealment is requested, include a $0 line item named 'Wire concealment assessment required' and add a flag about photo assessment.",
     "If one TV is over a fireplace and another TV is a standard drywall install, only the fireplace TV should use the assessment-only concealment line. The drywall TV should still receive the normal wire concealment price when requested.",
@@ -82,7 +90,7 @@ export function buildAiQuotePrompt(message: string): string {
     "Smart doorbells and other smart-home device installs are custom quotes until the exact device and scope are confirmed.",
     "Soundbar work is a custom quote. Full home-theater wiring is not a standard service.",
     "Streaming-device and cable-box setup may be offered, but price it as a custom quote until the exact scope is confirmed.",
-    `Fixed-price service: standard drywall TV mounting with customer-supplied compatible mount is $${pricingData.tvMounting.standard.price}.`,
+    `Fixed-price service: standard drywall TV mounting up to 85 inches with customer-supplied compatible mount is $${pricingData.tvMounting.standard.price}.`,
     `Fixed-price condition: fireplace placement starts at $${pricingData.tvMounting.fireplace.price} for the base fireplace mounting path before any separately confirmed extra scope (firm on drywall; a starting price on brick/stone, confirmed after photo review).`,
     `Fixed-price condition: brick/stone add-on is $${pricingData.tvMounting.nonDrywall.price}; high-rise/steel-stud working add-on is $${pricingData.tvMounting.highRise.price} when the job remains within normal scope.`,
     `Fixed-price service: outlet behind TV / clean-cord setup is $${pricingData.wireConcealment.standard.price}.`,
@@ -210,7 +218,7 @@ export function summarizeRequestedScope(parsed: Record<string, unknown>): Record
       const tv = asRecord(raw);
       return {
         size: tv.size === "32-55" ? "32-55" : "56+",
-        sizeChoice: tv.sizeChoice === "56-85" || tv.sizeChoice === "86+" || tv.sizeChoice === "unsure" ? tv.sizeChoice : undefined,
+        sizeChoice: isTvSizeChoice(tv.sizeChoice) ? tv.sizeChoice : undefined,
         exactInches:
           typeof tv.exactInches === "number" && Number.isFinite(tv.exactInches) && tv.exactInches >= 19 && tv.exactInches <= 120
             ? Math.trunc(tv.exactInches)
@@ -276,7 +284,7 @@ export function reviewRequiredPayload(parsed: Record<string, unknown> | null, re
  * Photo, fireplace, masonry and custom-quote notes are always kept.
  */
 export function cleanAiFlags(flags: string[], followUp: string, tvs: Array<{ size: string; exactInches: number | null }>): string[] {
-  const keep = /photo|fireplace|brick|stone|masonry|custom|vesa|weight/i;
+  const keep = /photo|fireplace|brick|stone|masonry|custom|vesa|weight|model/i;
   const sizesKnown = tvs.every((tv) => tv.size === "32-55" || tv.exactInches !== null);
   const result: string[] = [];
   for (const flag of flags) {
@@ -327,7 +335,7 @@ export function applyDeterministicPricing(content: string): string {
       return {
         id: `ai-tv-${i + 1}`,
         size: tv.size === "32-55" ? "32-55" : "56+",
-        sizeChoice: tv.sizeChoice === "56-85" || tv.sizeChoice === "86+" || tv.sizeChoice === "unsure" ? tv.sizeChoice : null,
+        sizeChoice: isTvSizeChoice(tv.sizeChoice) ? tv.sizeChoice : null,
         exactInches,
         model: typeof tv.model === "string" ? tv.model.slice(0, 120) : null,
         wallType: tv.wallType === "brick" || tv.wallType === "highrise" ? tv.wallType : "drywall",

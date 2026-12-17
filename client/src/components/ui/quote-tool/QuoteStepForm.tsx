@@ -1,3 +1,5 @@
+import MountDiagram from "@/components/pricing/MountDiagram";
+import { priceReasons, tierPriceLabel, tvPriceTiers, tvTierForInches } from "@/data/tv-prices";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -13,6 +15,8 @@ import {
 
 import { formatPrice, pricingData } from "@/data/pricing-data";
 import {
+  isOversizeTv,
+  tvPriceTier,
   type CameraConfig,
   type CameraType,
   type MountType,
@@ -292,23 +296,23 @@ export default function QuoteStepForm() {
                                 <div className="space-y-3">
                                   <div className="space-y-2">
                                     <p className="text-sm font-semibold text-slate-900">Which range is it in?</p>
-                                    <div className="grid grid-cols-3 gap-2 md:gap-3">
+                                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 md:gap-3">
                                       {([
-                                        { value: "56-85", label: '56"–85"' },
-                                        { value: "86+", label: '86" or larger' },
-                                        { value: "unsure", label: "Not sure" },
-                                      ] as { value: TvSizeChoice; label: string }[]).map((option) => (
+                                        ...tvPriceTiers.map((tier) => ({ value: tier.range, label: tier.range === "56-85" ? '56–85"' : tier.range === "99+" ? '99"+' : tier.label, price: tierPriceLabel(tier, tv.location) })),
+                                        { value: "unsure", label: "Not sure", price: "" },
+                                      ] as { value: TvSizeChoice; label: string; price: string }[]).map((option) => (
                                         <SelectorButton
                                           key={option.value}
                                           selected={tv.sizeChoice === option.value}
-                                          onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, sizeChoice: option.value } : item)) }))}
+                                          onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, sizeChoice: option.value, exactInches: null } : item)) }))}
                                         >
-                                          {option.label}
+                                          <div>{option.label}</div>
+                                          {option.price ? <div className="mt-0.5 text-sm font-bold">{option.price}</div> : null}
                                         </SelectorButton>
                                       ))}
                                     </div>
                                     {tv.sizeChoice == null && typeof tv.exactInches !== "number" ? (
-                                      <p className="text-xs font-medium text-amber-700">Pick a range so we can price this TV — 86&quot; and larger are custom-quoted.</p>
+                                      <p className="text-xs font-medium text-amber-700">Pick a size so we can price this TV.</p>
                                     ) : null}
                                   </div>
                                   <div className="grid gap-3 sm:grid-cols-2">
@@ -316,11 +320,11 @@ export default function QuoteStepForm() {
                                       <label className="text-sm font-semibold text-slate-900">Exact size in inches (optional)</label>
                                       <ExactInchesInput
                                         value={tv.exactInches ?? null}
-                                        onCommit={(inches) => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, exactInches: inches } : item)) }))}
+                                        onCommit={(inches) => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, exactInches: inches, sizeChoice: inches !== null && inches >= 56 ? tvTierForInches(inches).range : item.sizeChoice } : item)) }))}
                                       />
                                     </div>
                                     <div className="space-y-2">
-                                      <label className="text-sm font-semibold text-slate-900">TV model (optional)</label>
+                                      <label className="text-sm font-semibold text-slate-900">{isOversizeTv(tv) ? "TV model number *" : "TV model (optional)"}</label>
                                       <Input
                                         value={tv.model ?? ""}
                                         maxLength={120}
@@ -332,12 +336,12 @@ export default function QuoteStepForm() {
                                         }}
                                       />
                                     </div>
-                                    {(typeof tv.exactInches === "number" && tv.exactInches >= 86) || tv.sizeChoice === "86+" ? (
+                                    {isOversizeTv(tv) ? (
                                       <Alert className="border-amber-200 bg-amber-50 text-amber-900 sm:col-span-2">
                                         <AlertCircle className="h-4 w-4" />
-                                        <AlertTitle>Custom quote for 86&quot;+ TVs</AlertTitle>
+                                        <AlertTitle>We check large TVs before booking</AlertTitle>
                                         <AlertDescription>
-                                          TVs 86 inches and larger are custom-quoted — we confirm the exact model, weight, VESA pattern, and mount compatibility before pricing, so there is no instant price for this TV.
+                                          {priceReasons.largeTv} We use your model number to check the weight and mount. It&apos;s on the box or the back of the TV. Don&apos;t have the TV yet? Type &quot;not yet&quot;.
                                         </AlertDescription>
                                       </Alert>
                                     ) : tv.sizeChoice === "unsure" ? (
@@ -345,11 +349,11 @@ export default function QuoteStepForm() {
                                         <AlertCircle className="h-4 w-4" />
                                         <AlertTitle>No problem — we&apos;ll confirm the size</AlertTitle>
                                         <AlertDescription>
-                                          We&apos;ll confirm the exact size with you before final pricing. If it turns out to be 86 inches or larger, it will be custom-quoted after a quick compatibility review.
+                                          Measure corner to corner, or check the box. The price depends on the size, so we&apos;ll confirm it with you first.
                                         </AlertDescription>
                                       </Alert>
                                     ) : (
-                                      <p className="text-xs text-slate-500 sm:col-span-2">Exact size helps us confirm mount compatibility. TVs 86&quot; and larger are custom-quoted after a quick review.</p>
+                                      <p className="text-xs text-slate-500 sm:col-span-2">Your exact size helps us check that your mount fits.</p>
                                     )}
                                   </div>
                                 </div>
@@ -377,7 +381,7 @@ export default function QuoteStepForm() {
                                   <AlertCircle className="h-4 w-4" />
                                   <AlertTitle>Fireplace setup note</AlertTitle>
                                   <AlertDescription>
-                                    Fireplace mounts start at {formatPrice(pricingData.tvMounting.fireplace.price)}. To hide wires above a fireplace, we look at a photo first and confirm the price before you book.
+                                    Mounting this TV above a fireplace is {tierPriceLabel(tvPriceTier(tv), "fireplace")} on drywall. To hide wires above a fireplace, we look at a photo first and confirm the price before you book.
                                   </AlertDescription>
                                 </Alert>
                               ) : null}
@@ -403,7 +407,7 @@ export default function QuoteStepForm() {
                                   <AlertCircle className="h-4 w-4" />
                                   <AlertTitle>Brick / stone fireplace — photo review</AlertTitle>
                                   <AlertDescription>
-                                    Brick and stone fireplace mounting starts at {formatPrice(pricingData.tvMounting.fireplace.price)}. Please have photos of the fireplace and wall ready — we confirm the final price after a quick photo review before booking.
+                                    Brick and stone fireplace mounting for this TV starts at ${tvPriceTier(tv).fireplace}. Please have photos of the fireplace and wall ready — we confirm the final price after a quick photo review before booking.
                                   </AlertDescription>
                                 </Alert>
                               ) : null}
@@ -425,7 +429,9 @@ export default function QuoteStepForm() {
                                   I need a mount
                                 </SelectorButton>
                               </div>
-                              {!tv.hasMount ? (
+                              {!tv.hasMount && isOversizeTv(tv) ? (
+                                <p className="text-sm text-slate-600">We&apos;ll pick a mount rated for your TV&apos;s weight and send you its price.</p>
+                              ) : !tv.hasMount ? (
                                 <div className="grid grid-cols-3 gap-2 md:gap-3">
                                   {(["fixed", "tilting", "fullMotion"] as MountType[]).map((mountType) => (
                                     <SelectorButton
@@ -434,6 +440,7 @@ export default function QuoteStepForm() {
                                       onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, mountType } : item)) }))}
                                       className="min-h-[84px] px-2.5 text-left sm:px-4"
                                     >
+                                      <MountDiagram kind={mountType} className="mb-1 h-16 w-full rounded-lg bg-white" />
                                       <div>{mountTypeLabels[mountType]}</div>
                                       <div className="mt-1 text-xs font-medium opacity-80">
                                         {mountType === "fixed" ? "Most affordable, doesn't move" : mountType === "tilting" ? "Angle up/down" : "Swings out and rotates"}
@@ -450,9 +457,9 @@ export default function QuoteStepForm() {
                               {tv.location === "fireplace" ? (
                                 <Alert className="border-amber-200 bg-amber-50 text-amber-900">
                                   <AlertCircle className="h-4 w-4" />
-                                  <AlertTitle>Assessment required</AlertTitle>
+                                  <AlertTitle>We need a photo first</AlertTitle>
                                   <AlertDescription>
-                                    Wire concealment above fireplace requires assessment. We&apos;ll quote after photos.
+                                    Hiding wires above a fireplace depends on the wall. Send a photo and we&apos;ll give you a price.
                                   </AlertDescription>
                                 </Alert>
                               ) : null}
@@ -547,7 +554,7 @@ export default function QuoteStepForm() {
                     <div className="rounded-2xl border border-slate-200 bg-white p-4">
                       <h5 className="text-sm font-bold text-slate-900">{pricingData.otherServices.avTroubleshooting.name}</h5>
                       <p className="mt-1 text-sm text-slate-500">{pricingData.otherServices.avTroubleshooting.description}</p>
-                      <p className="mt-2 text-sm font-semibold text-blue-600">Custom quote after scope review</p>
+                      <p className="mt-2 text-sm font-semibold text-blue-600">Visits start at $100</p>
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         {[
                           { minutes: 60, label: "Up to 1 hr" },
@@ -560,13 +567,13 @@ export default function QuoteStepForm() {
                           </SelectorButton>
                         ))}
                       </div>
-                      <p className="mt-3 text-sm text-slate-500">Time is only for scope planning; final pricing is confirmed after review.</p>
+                      <p className="mt-3 text-sm text-slate-500">Not sure is fine. We confirm the price before you book.</p>
                     </div>
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-4">
                       <h5 className="text-sm font-bold text-slate-900">{pricingData.otherServices.wireManagementOnly.name}</h5>
                       <p className="mt-1 text-sm text-slate-500">{pricingData.otherServices.wireManagementOnly.description}</p>
-                      <p className="mt-2 text-sm font-semibold text-blue-600">Custom quote · outlet-behind-TV is our standard clean-cord option</p>
+                      <p className="mt-2 text-sm font-semibold text-blue-600">Custom quote</p>
                       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {[0, 1, 2, 3].map((count) => (
                           <SelectorButton key={count} selected={standaloneServices.wireManagementLocations === count} onClick={() => setStandaloneServices((current) => ({ ...current, wireManagementLocations: count }))}>
@@ -579,7 +586,7 @@ export default function QuoteStepForm() {
                     <div className="rounded-2xl border border-slate-200 bg-white p-4">
                       <h5 className="text-sm font-bold text-slate-900">{pricingData.otherServices.deviceSetup.name}</h5>
                       <p className="mt-1 text-sm text-slate-500">{pricingData.otherServices.deviceSetup.description}</p>
-                      <p className="mt-2 text-sm font-semibold text-blue-600">Custom quote after device review</p>
+                      <p className="mt-2 text-sm font-semibold text-blue-600">Custom quote</p>
                       <div className="mt-3">
                         <ToggleCard
                           title="Add device setup service"

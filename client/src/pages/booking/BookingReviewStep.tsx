@@ -38,7 +38,7 @@ export default function BookingReviewStep({
       <Card className="rounded-[28px] p-6 shadow-sm">
         <div className="space-y-2">
           <h1 className="text-3xl font-extrabold text-slate-900">Review and confirm</h1>
-          <p className="text-slate-500">No payment required now. We confirm within 1 hour.</p>
+          <p className="text-slate-500">You don&apos;t pay now. We&apos;ll contact you to confirm your appointment.</p>
         </div>
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <div className="space-y-6">
@@ -73,7 +73,7 @@ export default function BookingReviewStep({
             </div>
             <div className="rounded-2xl bg-slate-900 p-5 text-white">
               <div className="flex items-center justify-between text-sm"><span className="text-slate-300">Estimated total</span><span className="text-2xl font-extrabold">${estimatedTotal}</span></div>
-              <p className="mt-3 text-xs text-slate-300">No payment required now. We confirm within 1 hour.</p>
+              <p className="mt-3 text-xs text-slate-300">You don&apos;t pay now. We&apos;ll contact you to confirm your appointment.</p>
             </div>
           </div>
         </div>

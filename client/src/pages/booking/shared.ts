@@ -23,7 +23,7 @@ export type Details = {
   smsMarketingOptIn: boolean;
   birthdayPromoOptIn: boolean;
 };
-export type EntryMode = "mount_one" | "mount_multiple" | "smart_home" | null;
+export type EntryMode = "mount_one" | "mount_multiple" | null;
 export type BookingStep = 1 | 2 | 3;
 
 export type QuickDetails = {
@@ -32,10 +32,8 @@ export type QuickDetails = {
   brick: boolean;
   concealment: boolean;
   mountProvided: boolean;
-  smartCount: number;
-  cameras: boolean;
-  doorbell: boolean;
-  floodlight: boolean;
+  /** Any TV 86" or larger. These need a model and mount check, so they go through the quote tool. */
+  largeTv: boolean;
 };
 
 export const QUOTE_KEY = "pptvinstall_pending_quote";
@@ -54,7 +52,6 @@ export const WEEKEND_SLOTS = (() => {
 export const ENTRY_CARDS = [
   { id: "mount_one" as const, icon: "📺", title: "Mount 1 TV", subtitle: `Starting at $${pricingData.tvMounting.standard.price}` },
   { id: "mount_multiple" as const, icon: "📺📺", title: "Mount multiple TVs", subtitle: `Starting at $${pricingData.tvMounting.standard.price}/TV` },
-  { id: "smart_home" as const, icon: "🔒", title: "Smart home only", subtitle: "Cameras, doorbell, floodlight" },
 ];
 
 export function createInitialDetails(): Details {
@@ -83,10 +80,7 @@ export function createInitialQuickDetails(): QuickDetails {
     brick: false,
     concealment: false,
     mountProvided: false,
-    smartCount: 1,
-    cameras: true,
-    doorbell: false,
-    floodlight: false,
+    largeTv: false,
   };
 }
 
@@ -138,27 +132,6 @@ export function nextAvailableDate(fromDate: Date, bookedSlotsByDate: Record<stri
 export function calculateRoughEstimate(isQuoteFlow: boolean, entryMode: EntryMode, quickDetails: QuickDetails) {
   if (isQuoteFlow || !entryMode) return null;
 
-  if (entryMode === "smart_home") {
-    let low = 0;
-    let high = 0;
-    if (quickDetails.cameras) {
-      low += pricingData.smartHome.securityCamera.price * quickDetails.smartCount;
-      high += pricingData.smartHome.securityCamera.price * quickDetails.smartCount;
-    }
-    if (quickDetails.doorbell) {
-      low += pricingData.smartHome.doorbell.price;
-      high += pricingData.smartHome.doorbell.price;
-    }
-    if (quickDetails.floodlight) {
-      low += pricingData.smartHome.floodlight.price;
-      high += pricingData.smartHome.floodlight.price + 75;
-    }
-    return {
-      low: Math.max(low, pricingData.smartHome.securityCamera.price),
-      high: Math.max(high, pricingData.smartHome.doorbell.price + pricingData.smartHome.floodlight.price),
-    };
-  }
-
   const count = quickDetails.tvCount;
   let lowPerTv = pricingData.tvMounting.standard.price;
   let highPerTv = pricingData.tvMounting.standard.price;
@@ -180,21 +153,22 @@ export function buildReviewItems(pendingQuote: PendingQuote | null, entryMode: E
     );
   }
 
-  if (entryMode === "smart_home") {
-    const items = [];
-    if (quickDetails.cameras) items.push({ name: `${quickDetails.smartCount}x Security Camera Install`, lineTotal: pricingData.smartHome.securityCamera.price * quickDetails.smartCount });
-    if (quickDetails.doorbell) items.push({ name: pricingData.smartHome.doorbell.name, lineTotal: pricingData.smartHome.doorbell.price });
-    if (quickDetails.floodlight) items.push({ name: pricingData.smartHome.floodlight.name, lineTotal: pricingData.smartHome.floodlight.price });
-    return items;
-  }
-
+  // Lines add up to the top of the rough estimate, which is the total shown.
+  const count = quickDetails.tvCount;
   return [
-    { name: `${quickDetails.tvCount} TV${quickDetails.tvCount > 1 ? "s" : ""} mounting`, lineTotal: quickDetails.tvCount * pricingData.tvMounting.standard.price },
-    ...(quickDetails.fireplace ? [{ name: "Possible fireplace mounting", lineTotal: pricingData.tvMounting.fireplace.price - pricingData.tvMounting.standard.price }] : []),
-    ...(quickDetails.brick ? [{ name: "Possible brick/stone wall add-on", lineTotal: pricingData.tvMounting.nonDrywall.price }] : []),
-    ...(quickDetails.concealment ? [{ name: "Possible wire concealment", lineTotal: pricingData.wireConcealment.standard.price }] : []),
-    ...(quickDetails.mountProvided ? [{ name: "Possible mount hardware", lineTotal: pricingData.tvMounts.fixedSmall.price }] : []),
+    { name: `${count} TV${count > 1 ? "s" : ""} mounting`, lineTotal: count * pricingData.tvMounting.standard.price },
+    ...(quickDetails.fireplace ? [{ name: "Possible fireplace mounting", lineTotal: count * (pricingData.tvMounting.fireplace.price - pricingData.tvMounting.standard.price) }] : []),
+    ...(quickDetails.brick ? [{ name: "Possible brick or stone wall", lineTotal: count * pricingData.tvMounting.nonDrywall.price }] : []),
+    ...(quickDetails.concealment ? [{ name: "Possible hidden wires", lineTotal: count * pricingData.wireConcealment.standard.price }] : []),
+    ...(quickDetails.mountProvided ? [{ name: "Possible mount", lineTotal: count * pricingData.tvMounts.fullMotionBig.price }] : []),
   ];
+}
+
+/** Jobs that need a technical check first can't be booked straight from here. */
+export function directBookingNeedsQuote(quickDetails: QuickDetails): string | null {
+  if (quickDetails.largeTv) return "For TVs 86\" and up, we check the model, weight and mount before we book you in.";
+  if (quickDetails.fireplace && quickDetails.brick) return "For brick or stone fireplaces, we look at a photo before we book you in.";
+  return null;
 }
 
 export function validateDetails(details: Details) {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { calculateQuote, type QuoteFormState } from "../../client/src/lib/quote-calculator";
+import { calculateQuote, tvSizeReview, type QuoteFormState } from "../../client/src/lib/quote-calculator";
 import { buildAugmentedQuote, type StandaloneServices } from "../../client/src/components/ui/quote-tool/shared";
 import { toCents, type Cents } from "./money";
 import { parseJobScope, type JobContextInput, type JobScope } from "./scope";
@@ -22,7 +22,7 @@ const tvSchema = z
     outletDistance: z.enum(["near", "far"]).nullable(),
     unmounting: z.boolean(),
     /** Explicit 56"+ size-range answer (Issue #35 size gate): "86+" is oversize, "unsure" routes to review. */
-    sizeChoice: z.enum(["56-85", "86+", "unsure"]).nullable().optional(),
+    sizeChoice: z.enum(["56-85", "86-90", "91-98", "99+", "86+", "unsure"]).nullable().optional(),
     /** Exact diagonal (owner rule S-4): 86"+ routes the TV to custom-quote review. */
     exactInches: z.number().int().min(19).max(120).nullable().optional(),
     /** Exact model / weight / VESA collected for the oversize compatibility review. */
@@ -131,9 +131,8 @@ export function publicRequestToScope(req: Pick<PublicQuoteRequest, "form" | "sta
     const hasInches = typeof tv.exactInches === "number";
     const bandAgrees = !hasInches || tv.exactInches! < 32 || (tv.exactInches! >= 56) === (tv.size === "56+");
     const choiceContradicts =
-      (tv.sizeChoice === "56-85" && hasInches && tv.exactInches! >= 86) ||
-      (tv.sizeChoice === "86+" && hasInches && tv.exactInches! < 86) ||
-      (tv.sizeChoice != null && tv.size === "32-55");
+      (tv.sizeChoice != null && tv.size === "32-55") ||
+      (hasInches && tv.sizeChoice != null && tvSizeReview({ ...tv, sizeChoice: tv.sizeChoice })?.kind === "contradiction");
     // Issue #35 size gate: a contradictory size answer is never silently
     // dropped and priced — the inches are withheld from the engine (the scope
     // schema would reject the pair) and the TV is marked size-unconfirmed so

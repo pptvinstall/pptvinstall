@@ -1,4 +1,5 @@
 import { pricingData } from "./pricing-data";
+import { tierPriceLabel, tvPriceTiers } from "./tv-prices";
 
 // Service landing pages (/services/<slug>). Written for Google search and for ads.
 // Every claim here must follow docs/MARKETING_RULES.md. Prices come from
@@ -36,6 +37,11 @@ const remount = pricingData.tvMounting.remount.price;
 // Owner rule (also on the FAQ page): every visit has a $100 minimum.
 const VISIT_MINIMUM = 100;
 
+/** "86–90\" is $175, 91–98\" is $225, ..." */
+const largeTvPrices = (location: "standard" | "fireplace") =>
+  tvPriceTiers.filter((tier) => tier.needsModelCheck).map((tier) => `${tier.label} is ${tierPriceLabel(tier, location)}`).join(", ");
+const LARGE_TV_CHECK = "We check the model, weight and mount before we confirm a TV this size.";
+
 const SCHEDULE =
   "Weekday appointments begin after 5:30 PM, and weekend availability is generally 11:00 AM to 7:00 PM. The times shown during booking are the source of truth.";
 const TRAVEL =
@@ -54,7 +60,7 @@ export const servicePages: ServicePageData[] = [
       src: "/images/my-work/01a47d71ff9be4d24847ffba6739e8968b87cd7b49.jpg",
       alt: "TV mounted on a high-rise condo column with Atlanta city skyline views",
     },
-    priceNote: `Starts at $${standard} with your mount. Need a mount? Fixed, tilting and full-motion mounts are available from $${smallestMount} more.`,
+    priceNote: `$${standard} for TVs up to 85" with your mount. Need a mount? Ours start at $${smallestMount}.`,
     included: [
       "TV size, mount and wall checked before we drill",
       "Mounted level and secure into the right anchor points",
@@ -64,13 +70,13 @@ export const servicePages: ServicePageData[] = [
     goodToKnow: [
       `Brick, stone and other non-drywall surfaces add $${masonry}.`,
       `High-rise buildings and steel studs add $${steelStud}.`,
-      "TVs 86 inches and larger are custom-quoted after a quick compatibility check.",
+      `Larger TVs cost more because they are heavier and often need a second person: ${largeTvPrices("standard")}. ${LARGE_TV_CHECK}`,
       SCHEDULE,
     ],
     faq: [
       {
         question: "How much does TV mounting cost in Atlanta?",
-        answer: `Standard drywall TV mounting starts at $${standard} when you supply the mount. Specialty walls, mounts we supply and add-ons change the total, and the quote tool shows each line before you book.`,
+        answer: `Mounting a TV up to 85" on drywall is $${standard} when you supply the mount. Larger sizes: ${largeTvPrices("standard")}. Specialty walls, mounts we supply and add-ons change the total, and the quote tool shows each line before you book.`,
       },
       {
         question: "Do I need to buy a mount first?",
@@ -94,7 +100,7 @@ export const servicePages: ServicePageData[] = [
       src: "/images/my-work/0105b206d2cd697b03872faa63e6cbddb5a0501d96.jpg",
       alt: "TV mounted above a recessed electric fireplace with hidden wiring",
     },
-    priceNote: `Starts at $${fireplace} on drywall. Brick and stone fireplaces also start at $${fireplace}; the final price is confirmed after a quick photo review of the surface.`,
+    priceNote: `$${fireplace} for TVs up to 85" on drywall. Brick and stone fireplaces also start at $${fireplace}; the final price is confirmed after a quick photo review of the surface.`,
     included: [
       "Mantel height and viewing angle reviewed with you",
       "Wall surface checked before we drill",
@@ -102,6 +108,8 @@ export const servicePages: ServicePageData[] = [
       "Clear price before work begins",
     ],
     goodToKnow: [
+      `Larger TVs above a drywall fireplace: ${largeTvPrices("fireplace")}. ${LARGE_TV_CHECK}`,
+      "If the TV would sit too high, ask about a pull-down mount that lowers it to eye level.",
       "Hiding wires above a fireplace is priced after we see photos of the wall and the nearest outlet.",
       "Send photos of the fireplace wall when you book so the price can be confirmed faster.",
       SCHEDULE,

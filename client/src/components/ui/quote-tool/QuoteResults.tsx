@@ -3,13 +3,18 @@ import { motion } from "framer-motion";
 import { AlertCircle, ArrowRight, ShieldCheck } from "lucide-react";
 
 import { formatPrice } from "@/data/pricing-data";
+import { priceReasons } from "@/data/tv-prices";
 import { cn } from "@/lib/utils";
+import { estimateInstallTime, installTimeLabel } from "@shared/install-time";
 import { FAR_ZIP_NOTE } from "@/lib/travel-pricing";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   OUTLET_DISTANCE_QUESTION,
+  lineReason,
   quoteDisplayState,
+  quoteHasUnpricedLines,
+  quoteTotalLabel,
   type OutletDistanceAnswer,
 } from "@/components/ui/quote-tool/shared";
 import { SelectorButton } from "@/components/ui/quote-tool/QuoteComponents";
@@ -80,6 +85,8 @@ export default function QuoteResults() {
   // Issue #35: never render a $0 review-only quote as a price, and never
   // present a partial total as the whole price.
   const displayState = quoteDisplayState(quote);
+  const unpriced = quoteHasUnpricedLines(quote);
+  const installTime = estimateInstallTime(quote.groups);
   const travelToConfirm = quote.travelFee === "out_of_range";
   // One list of things to check. The far-ZIP note already has its own travel box.
   const notesToCheck = [
@@ -104,14 +111,14 @@ export default function QuoteResults() {
       {quote.requiresReview ? (
         <Alert className="border-amber-200 bg-amber-50 text-amber-900">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Part of this quote needs a quick review before it&apos;s final</AlertTitle>
+          <AlertTitle>We need to check a few things first</AlertTitle>
           <AlertDescription>
             <ul className="list-disc space-y-1 pl-5">
               {(quote.reviewReasons ?? []).map((reason) => (
                 <li key={reason}>{reason}</li>
               ))}
             </ul>
-            <p className="mt-2">The total below covers the priced items only. We&apos;ll confirm the reviewed items with you before any work is booked — nothing about them is charged until you approve it.</p>
+            <p className="mt-2">{unpriced ? "The total below covers the priced items only. We'll send you the rest before you book." : "We'll confirm this with you before you book."} You don&apos;t pay anything now.</p>
           </AlertDescription>
         </Alert>
       ) : null}
@@ -156,18 +163,20 @@ export default function QuoteResults() {
       <div className={cn("grid gap-4", promo ? "md:grid-cols-3" : "md:grid-cols-2")}>
         <div className="rounded-[28px] bg-slate-900 p-5 text-white shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-300">
-            {displayState === "partial" ? "Priced Portion (Partial)" : "Estimated Total"}
+            {displayState === "partial" && unpriced ? "Priced so far" : "Estimated Total"}
           </p>
           {displayState === "review-only" ? (
             <p className="mt-3 text-3xl font-extrabold">Custom quote required</p>
           ) : (
-            <p className="mt-3 text-4xl font-extrabold">{formatPrice(totalToPay)}</p>
+            <p className="mt-3 text-4xl font-extrabold">{quoteTotalLabel(quote, totalToPay)}</p>
           )}
           <p className="mt-2 text-sm text-slate-300">
             {displayState === "review-only"
               ? "Part of this job is custom-quoted, so there's no instant total. Send it for review and we'll confirm your price — nothing is booked or charged yet."
               : displayState === "partial"
-                ? "This total covers the priced items below only. The reviewed items are confirmed separately before booking — the final price may be higher."
+                ? unpriced
+                  ? "Some items still need a price, so the final total will be higher."
+                  : "This covers everything listed below. We check the details, then confirm your booking."
                 : "This covers everything listed below."}
           </p>
         </div>
@@ -239,7 +248,10 @@ export default function QuoteResults() {
               <div className="space-y-3">
                 {group.items.map((item) => (
                   <div key={`${group.title}-${item.name}-${item.lineTotal}`} className="flex items-start justify-between gap-4 text-sm">
-                    <div className="text-slate-700">{item.qty && item.qty > 1 ? `${item.qty}x ${item.name}` : item.name}</div>
+                    <div className="text-slate-700">
+                      {item.qty && item.qty > 1 ? `${item.qty}x ${item.name}` : item.name}
+                      {lineReason(item.name) ? <p className="mt-0.5 text-xs leading-5 text-slate-500">{lineReason(item.name)}</p> : null}
+                    </div>
                     <div className={cn("shrink-0 font-semibold", item.lineTotal < 0 ? "text-green-700" : "text-slate-900")}>
                       {item.lineTotal === 0 && /custom quote|scope review|assessment required/i.test(item.name)
                         ? "Custom"
@@ -281,9 +293,19 @@ export default function QuoteResults() {
           </div>
         ) : null}
         <div className="flex items-center justify-between text-xl font-extrabold">
-          <span>{displayState === "partial" ? "PRICED PORTION (PARTIAL)" : "TOTAL"}</span>
-          <span>{displayState === "review-only" ? "Custom quote required" : formatPrice(totalToPay)}</span>
+          <span>{displayState === "partial" && unpriced ? "PRICED SO FAR" : "TOTAL"}</span>
+          <span>{displayState === "review-only" ? "Custom quote required" : quoteTotalLabel(quote, totalToPay)}</span>
         </div>
+      </div>
+
+      <div className="rounded-[28px] border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-600 shadow-sm">
+        {quote.groups.some((group) => group.title.startsWith("TV ")) ? (
+          <>
+            <p className="font-bold text-slate-900">Included with every TV mount</p>
+            <ul className="mt-1 list-disc pl-5">{priceReasons.included.map((line) => <li key={line}>{line}</li>)}</ul>
+          </>
+        ) : null}
+        <p className="mt-3"><span className="font-bold text-slate-900">Time on site:</span> {installTime ? `about ${installTimeLabel(installTime)}` : "we'll tell you when we confirm the price"}</p>
       </div>
 
       <PaymentPanel paymentOptions={paymentOptions} />
@@ -298,7 +320,7 @@ export default function QuoteResults() {
           disabled={describeOutletFollowUpNeeded && !describeOutletAnswer}
           onClick={displayState === "firm" ? handleScheduleNow : handleReviewApproval}
         >
-          {displayState === "review-only" ? "Send for Review" : displayState === "partial" ? "Continue — Review Pending" : "Choose a time"} <ArrowRight className="h-4 w-4" />
+          {displayState === "review-only" ? "Send for review" : displayState === "partial" ? "Send for review" : "Choose a time"} <ArrowRight className="h-4 w-4" />
         </Button>
         <Button type="button" variant="outline" className="h-14 rounded-2xl" onClick={handleEditQuote}>
           Edit Quote

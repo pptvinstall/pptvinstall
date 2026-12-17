@@ -1,17 +1,19 @@
-// pricing-data.ts - Centralized pricing data that's easily editable
+// pricing-data.ts - Centralized pricing data that's easily editable.
+// TV mounting prices by size live in tv-prices.ts.
+import { tvPriceTiers } from "./tv-prices";
 
 export const pricingData = {
   // TV Mounting Services
   tvMounting: {
     standard: {
       name: "Standard TV Mounting (Customer's Mount)",
-      price: 100,
-      description: "Mounting a TV on drywall with a customer-provided mount. TVs 86 inches and larger are custom-quoted after a compatibility review."
+      price: tvPriceTiers[0]!.standard,
+      description: "Mounting a TV up to 85 inches on drywall with a customer-provided mount. Larger TVs cost more; see tv-prices.ts."
     },
     fireplace: {
       name: "Over Fireplace TV Mounting",
-      price: 200,
-      description: "Mounting a TV above a fireplace on drywall. Brick and stone fireplaces also start at $200; the final price is confirmed after a quick photo review of the surface."
+      price: tvPriceTiers[0]!.fireplace,
+      description: "Mounting a TV up to 85 inches above a fireplace on drywall. Brick and stone fireplaces start at the same price, confirmed after a photo review."
     },
     nonDrywall: {
       name: "Non-Drywall (Brick, Masonry, etc.)",
@@ -141,7 +143,7 @@ export const pricingData = {
       hourly: true,
       minimum: 100,
       halfHourRate: 50,
-      description: "Shelves, mirrors, furniture assembly, and general home tasks. $100 for the first hour, $50 for each additional 30 minutes."
+      description: "Shelves, mirrors, furniture assembly and other specialty work. Custom quote."
     }
   },
 
@@ -198,18 +200,18 @@ export const pricingData = {
       hourly: true,
       halfHourRate: 50,
       minimum: 100,
-      description: "Remote issues, HDMI problems, sound not working, streaming setup. $100 first hour, $50 per additional 30 min.",
+      description: "Remote, HDMI, sound or streaming problems. Visits start at $100. Bigger problems get a custom quote first.",
     },
     wireManagementOnly: {
       name: "Wire Management / Cable Tidy",
       price: 75,
       additionalLocationPrice: 50,
-      description: "Already mounted but wires are a mess? $75 for one TV location, +$50 per additional location.",
+      description: "Already mounted but the wires are a mess? Tell us what you have and we'll quote it.",
     },
     deviceSetup: {
       name: "Device Setup & Configuration",
       price: 75,
-      description: "Smart TV setup, streaming apps, Alexa/Google Home, WiFi config. $75 flat.",
+      description: "Smart TV setup, streaming apps, Alexa or Google Home, and Wi-Fi. Custom quote.",
     },
   },
 

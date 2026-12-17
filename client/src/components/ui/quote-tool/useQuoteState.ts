@@ -39,6 +39,7 @@ import { engineDisplayQuote, fetchPriceSource, requestEnginePrice, type PriceSou
 import {
   calculateQuote,
   createDefaultQuoteFormState,
+  isOversizeTv,
   type QuoteFormState,
 } from "@/lib/quote-calculator";
 import { getSeasonalTheme } from "@/lib/seasonal-theme";
@@ -486,13 +487,19 @@ export function useQuoteState() {
       return;
     }
     // Issue #35 size gate: a 56"+ TV needs an explicit size-range answer
-    // (56–85 / 86+ / not sure) or an exact size before a quote is built —
+    // (a size range / not sure) or an exact size before a quote is built —
     // otherwise a 98" TV could sail through at the standard price.
     const unansweredSize = formState.tvs.some(
       (tv) => tv.size === "56+" && tv.sizeChoice == null && typeof tv.exactInches !== "number",
     );
     if (unansweredSize) {
-      setError("Please choose a size range for each large TV (56–85\", 86\" or larger, or Not sure) — TVs 86\" and larger are custom-quoted, so we need the range before pricing.");
+setError("Pick a size for each large TV, or tap Not sure. The price depends on the size.");
+      return;
+    }
+    const needsModel = formState.tvs.findIndex((tv) => tv.size === "56+" && isOversizeTv(tv) && !tv.model?.trim());
+    if (needsModel !== -1) {
+      setActiveTvId(formState.tvs[needsModel]!.id);
+      setError(`Add the model number for TV ${needsModel + 1}. We check the weight and mount on TVs 86" and up. Don't have it yet? Type "not yet".`);
       return;
     }
     setError("");
@@ -741,6 +748,14 @@ export function useQuoteState() {
         quoteRequest.email.trim()
           ? `Email: ${quoteRequest.email.trim()}`
           : null,
+        // What the owner needs for the technical check.
+        ...(quoteSourceMode === "form"
+          ? formState.tvs
+              .map((tv, index) => {
+                const facts = [tv.exactInches ? `${tv.exactInches}"` : tv.sizeChoice ? `${tv.sizeChoice}"` : "", tv.model?.trim() ? `model ${tv.model.trim()}` : ""].filter(Boolean);
+                return facts.length ? `TV ${index + 1}: ${facts.join(", ")}` : null;
+              })
+          : [quoteSourceMode === "text" && cleanedTextInput ? `Customer wrote: ${cleanedTextInput}` : voiceTranscript ? `Customer said: ${voiceTranscript}` : null]),
       ]
         .filter(Boolean)
         .join("\n");

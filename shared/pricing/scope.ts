@@ -1,3 +1,4 @@
+import { tvTierForInches } from "../../client/src/data/tv-prices";
 import { z } from "zod";
 import { workItemSchema } from "./work";
 
@@ -47,10 +48,10 @@ export const tvScopeSchema = z
     inches: z.number().int().min(19).max(120).optional(),
     /**
      * Explicit size-range answer for a 56"+ TV (Issue #35 size gate):
-     * "86+" is oversize even without inches; "unsure" means the size is
+     * any range above 56-85 is oversize even without inches; "unsure" means the size is
      * unconfirmed and the job must route to review rather than instant pricing.
      */
-    sizeChoice: z.enum(["56-85", "86+", "unsure"]).optional(),
+    sizeChoice: z.enum(["56-85", "86-90", "91-98", "99+", "86+", "unsure"]).optional(),
     wall: z.enum(WALL_TYPES).default("drywall"),
     location: z.enum(TV_LOCATIONS).default("standard"),
     mountSource: z.enum(MOUNT_SOURCES).default("customer"),
@@ -80,11 +81,10 @@ export const tvScopeSchema = z
       if (tv.sizeBand !== "56+") {
         ctx.addIssue({ code: "custom", path: ["sizeChoice"], message: "sizeChoice only applies to 56+ TVs" });
       }
-      if (tv.sizeChoice === "56-85" && tv.inches !== undefined && tv.inches >= 86) {
-        ctx.addIssue({ code: "custom", path: ["sizeChoice"], message: `sizeChoice 56-85 disagrees with inches (${tv.inches})` });
-      }
-      if (tv.sizeChoice === "86+" && tv.inches !== undefined && tv.inches < 86) {
-        ctx.addIssue({ code: "custom", path: ["sizeChoice"], message: `sizeChoice 86+ disagrees with inches (${tv.inches})` });
+      const agrees =
+        tv.inches === undefined || tv.sizeChoice === "unsure" || (tv.sizeChoice === "86+" ? tv.inches >= 86 : tvTierForInches(tv.inches).range === tv.sizeChoice);
+      if (!agrees) {
+        ctx.addIssue({ code: "custom", path: ["sizeChoice"], message: `sizeChoice ${tv.sizeChoice} disagrees with inches (${tv.inches})` });
       }
     }
   });

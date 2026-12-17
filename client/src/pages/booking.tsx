@@ -13,6 +13,7 @@ import {
   QUOTE_KEY,
   buildReviewItems,
   calculateRoughEstimate,
+  directBookingNeedsQuote,
   createInitialDetails,
   createInitialQuickDetails,
   getAvailableSlots,
@@ -167,7 +168,7 @@ export default function Booking() {
     // Issue #35: a quote still awaiting review can never become a confirmed
     // booking at the quoted total (defense in depth — the quote tool already
     // blocks Schedule Now for these, but a stale saved quote must not slip by).
-    if (pendingQuote?.requiresReview) {
+    if (pendingQuote?.requiresReview || (!pendingQuote && directBookingNeedsQuote(quickDetails))) {
       toast({
         title: "This quote needs a review first",
         description: "Part of the quote is custom-priced. We'll confirm the final price with you before booking — please use the quote follow-up options or call 404-702-4748.",

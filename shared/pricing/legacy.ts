@@ -32,6 +32,9 @@ function mapTv(tv: TvScope, notes: string[], index: number): TVConfig {
   return {
     id: tv.id,
     size: tv.sizeBand,
+    // Known sizes use the size price list. An unconfirmed size keeps the base price here (owner-only comparison).
+    exactInches: tv.inches ?? null,
+    sizeChoice: tv.sizeChoice && tv.sizeChoice !== "unsure" ? tv.sizeChoice : null,
     wallType: tv.wall === "brick" || tv.wall === "stone" ? "brick" : tv.wall === "steel" ? "highrise" : "drywall",
     location: tv.location === "fireplace" ? "fireplace" : "standard",
     hasMount: tv.mountSource === "customer",

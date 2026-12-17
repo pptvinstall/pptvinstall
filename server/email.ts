@@ -1,3 +1,4 @@
+import { estimateInstallTime, GENERAL_INSTALL_TIME, installTimeLabel } from "@shared/install-time";
 import { signedDollars } from "@shared/signed-dollars";
 import { createGuardedTransport, outboundSuppressed } from "./outbound";
 import { format } from "date-fns";
@@ -88,6 +89,16 @@ function parseLineItems(booking: any): LineItem[] {
     console.error("Could not parse booking line items:", error);
   }
   return [{ name: booking.serviceType || "Service", total: Number(booking.pricingTotal || 0) }];
+}
+
+/** Time on site for this job, from its saved quote. Falls back to the general range. */
+export function bookingInstallTime(booking: any): string {
+  try {
+    const groups = JSON.parse(booking.pricingBreakdown || "{}").quoteGroups;
+    const time = Array.isArray(groups) ? estimateInstallTime(groups) : null;
+    if (time) return `Your job should take about ${installTimeLabel(time)}`;
+  } catch { /* use the general range */ }
+  return GENERAL_INSTALL_TIME;
 }
 
 function renderItemsHtml(items: LineItem[]) {
@@ -305,6 +316,7 @@ export async function sendAppointmentReminder(booking: any): Promise<void> {
   const [firstName] = String(booking.name || "").split(" ");
   const appointmentLabel = formatAppointment(booking.preferredDate, booking.appointmentTime);
   const address = `${booking.streetAddress}, ${booking.city}, ${booking.state} ${booking.zipCode}`;
+  const installTime = bookingInstallTime(booking);
   const subject = "Reminder: Your TV Install Tomorrow — Picture Perfect TV Install";
 
   const html = `
@@ -320,7 +332,7 @@ export async function sendAppointmentReminder(booking: any): Promise<void> {
         <p><strong>What to expect:</strong></p>
         <ul style="color:#334155;line-height:1.8;">
           <li>We'll arrive within the scheduled window</li>
-          <li>The install typically takes 30–90 minutes depending on complexity</li>
+          <li>${installTime}</li>
           <li>Please have the TV and any equipment accessible beforehand</li>
           <li>No payment required until the job is complete</li>
         </ul>
@@ -337,7 +349,7 @@ export async function sendAppointmentReminder(booking: any): Promise<void> {
     `Address: ${address}\n\n` +
     `What to expect:\n` +
     `- We'll arrive within the scheduled window\n` +
-    `- The install typically takes 30–90 minutes\n` +
+    `- ${installTime}\n` +
     `- Please have the TV and equipment accessible beforehand\n` +
     `- No payment required until the job is complete\n\n` +
     `Need to reschedule? Call 404-702-4748 as soon as possible.\n\n` +

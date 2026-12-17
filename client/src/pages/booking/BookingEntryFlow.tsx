@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
-import { ENTRY_CARDS, type EntryMode, type QuickDetails } from "@/pages/booking/shared";
+import { directBookingNeedsQuote, ENTRY_CARDS, type EntryMode, type QuickDetails } from "@/pages/booking/shared";
 
 type Props = {
   isQuoteFlow: boolean;
@@ -45,10 +45,15 @@ export default function BookingEntryFlow({
               <p className="mt-2 text-sm text-slate-500">{card.subtitle}</p>
             </button>
           ))}
+          <Link href="/quote" className="block rounded-[28px] border border-slate-200 bg-white p-6 text-left shadow-sm transition-all hover:border-blue-200 hover:shadow-md">
+            <div className="text-4xl">🔒</div>
+            <h2 className="mt-4 text-xl font-bold text-slate-900">Smart home only</h2>
+            <p className="mt-2 text-sm text-slate-500">Cameras, doorbell, floodlight. Custom quote.</p>
+          </Link>
           <Link href="/quote">
             <button type="button" className="rounded-[28px] border border-blue-200 bg-blue-50 p-6 text-left shadow-sm transition-all hover:border-blue-300 hover:shadow-md">
               <div className="text-4xl">✨</div>
-              <h2 className="mt-4 text-xl font-bold text-slate-900">Not sure — get a custom quote first</h2>
+              <h2 className="mt-4 text-xl font-bold text-slate-900">Not sure? Get a price first</h2>
               <p className="mt-2 text-sm text-slate-600">Most customers use our quote tool for an exact price before booking.</p>
             </button>
           </Link>
@@ -56,6 +61,8 @@ export default function BookingEntryFlow({
       </div>
     );
   }
+
+  const needsQuote = directBookingNeedsQuote(quickDetails);
 
   return (
     <div className="space-y-6">
@@ -67,29 +74,6 @@ export default function BookingEntryFlow({
         <p className="text-slate-500">This gives you a rough estimate before you pick a time.</p>
       </div>
       <Card className="rounded-[28px] p-6 shadow-sm">
-        {entryMode === "smart_home" ? (
-          <div className="space-y-6">
-            <div className="space-y-2">
-              <Label>How many smart devices?</Label>
-              <div className="grid grid-cols-4 gap-3">
-                {[1, 2, 3, 4].map((count) => (
-                  <Button key={count} type="button" variant={quickDetails.smartCount === count ? "default" : "outline"} className="h-12 rounded-2xl" onClick={() => setQuickDetails((current) => ({ ...current, smartCount: count }))}>{count}</Button>
-                ))}
-              </div>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              {[
-                { key: "cameras", label: "Security cameras" },
-                { key: "doorbell", label: "Doorbell install" },
-                { key: "floodlight", label: "Floodlight install" },
-              ].map((option) => (
-                <button key={option.key} type="button" onClick={() => setQuickDetails((current) => ({ ...current, [option.key]: !current[option.key as keyof QuickDetails] }))} className={cn("rounded-2xl border px-4 py-4 text-left text-sm font-semibold transition-all", quickDetails[option.key as keyof QuickDetails] ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-700")}>
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
           <div className="space-y-6">
             <div className="space-y-2">
               <Label>How many TVs?</Label>
@@ -101,6 +85,7 @@ export default function BookingEntryFlow({
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               {[
+                { key: "largeTv", label: "A TV is 86\" or larger" },
                 { key: "fireplace", label: "Above a fireplace" },
                 { key: "brick", label: "On brick or stone wall" },
                 { key: "concealment", label: "Need wires hidden" },
@@ -112,8 +97,12 @@ export default function BookingEntryFlow({
               ))}
             </div>
           </div>
-        )}
-        {roughEstimate ? (
+        {needsQuote ? (
+          <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
+            <p className="font-bold">Let&apos;s check this one first</p>
+            <p className="mt-1 text-sm leading-6">{needsQuote} Get your price in the quote tool and send it to us.</p>
+          </div>
+        ) : roughEstimate ? (
           <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-5">
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-blue-600">Rough estimate</p>
             <p className="mt-2 text-2xl font-extrabold text-slate-900">${roughEstimate.low}–${roughEstimate.high}</p>
@@ -121,9 +110,13 @@ export default function BookingEntryFlow({
           </div>
         ) : null}
         <div className="mt-8 flex justify-end">
-          <Button className="h-12 rounded-2xl bg-blue-600 px-6 font-bold text-white hover:bg-blue-500" onClick={() => { setDirectConfigured(true); setStep(1); }}>
-            Continue to schedule
-          </Button>
+          {needsQuote ? (
+            <Link href="/quote" className="inline-flex h-12 items-center rounded-2xl bg-blue-600 px-6 font-bold text-white hover:bg-blue-500">Get my price</Link>
+          ) : (
+            <Button className="h-12 rounded-2xl bg-blue-600 px-6 font-bold text-white hover:bg-blue-500" onClick={() => { setDirectConfigured(true); setStep(1); }}>
+              Continue to schedule
+            </Button>
+          )}
         </div>
       </Card>
     </div>

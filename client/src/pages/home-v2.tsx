@@ -1,3 +1,4 @@
+import TvPriceTable from "@/components/pricing/TvPriceTable";
 import { lazy, Suspense } from "react";
 import { Link } from "wouter";
 import {
@@ -304,7 +305,7 @@ export default function HomeV2() {
               <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-blue-400">Simple pricing</p>
               <h2 className="mt-3 text-3xl font-black tracking-tight md:text-5xl">Start at $100. Add only what your setup needs.</h2>
               <p className="mt-5 max-w-xl text-base leading-7 text-slate-300">
-                Standard mounting is the baseline. Fireplace placement, specialty walls, outlets, dismounts, remounts, and other add-ons are handled as part of the same quote instead of making you guess from a giant menu.
+                The price depends on your TV size, your wall and any extras you want. Our quote tool shows every line before you book.
               </p>
               <Button type="button" onClick={scrollToQuote} className="mt-7 h-12 rounded-xl bg-white px-6 font-extrabold text-slate-950 hover:bg-slate-100">
                 Price my setup
@@ -312,19 +313,7 @@ export default function HomeV2() {
               </Button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[
-                ["$100", "Standard mounting starts here"],
-                ["Upfront", "Itemized estimate before booking"],
-                ["Flexible", "One TV, multiple TVs, or move-day jobs"],
-                ["Direct", "Call or text if the estimator needs context"],
-              ].map(([value, label]) => (
-                <div key={value + label} className="rounded-[28px] border border-white/10 bg-white/5 p-6">
-                  <div className="text-3xl font-black text-white">{value}</div>
-                  <div className="mt-2 text-sm leading-6 text-slate-300">{label}</div>
-                </div>
-              ))}
-            </div>
+            <TvPriceTable />
           </div>
         </div>
       </section>

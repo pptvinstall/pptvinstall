@@ -11,9 +11,10 @@ import {
 } from "lucide-react";
 
 import { formatPrice } from "@/data/pricing-data";
+import { estimateInstallTime, installTimeLabel } from "@shared/install-time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { quoteDisplayState } from "@/components/ui/quote-tool/shared";
+import { quoteDisplayState, quoteHasUnpricedLines, quoteTotalLabel } from "@/components/ui/quote-tool/shared";
 import { useQuoteContext, businessPhone, telHref, mailtoHref } from "@/components/ui/quote-tool/useQuoteState";
 
 export default function QuoteActions() {
@@ -35,6 +36,7 @@ export default function QuoteActions() {
     copyPhoneNumber,
     resetTool,
   } = useQuoteContext();
+  const installTime = quote ? estimateInstallTime(quote.groups) : null;
 
   return (
     <>
@@ -83,20 +85,20 @@ export default function QuoteActions() {
               />
               {quoteRequestError ? <p className="text-sm text-red-600">{quoteRequestError}</p> : null}
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-                <p>Most installs take 30–90 minutes.</p>
-                <p className="mt-2">Final pricing may vary for complex installs, unusual walls, or custom cable paths.</p>
+                <p>Time on site: {installTime ? `about ${installTimeLabel(installTime)}` : "we'll tell you when we confirm the price"}.</p>
+                <p className="mt-2">If anything on site changes the price, we&apos;ll tell you before we start.</p>
               </div>
             </div>
 
             <div className="space-y-4">
               <div className="rounded-[28px] bg-slate-900 p-5 text-white shadow-sm">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-300">
-                  {quoteDisplayState(quote) === "partial" ? "Priced Portion (Partial)" : "Estimated Total"}
+                  {quoteHasUnpricedLines(quote) ? "Priced so far" : "Estimated Total"}
                 </p>
                 {quoteDisplayState(quote) === "review-only" ? (
                   <p className="mt-3 text-3xl font-extrabold">Custom quote required</p>
                 ) : (
-                  <p className="mt-3 text-4xl font-extrabold">{formatPrice(totalToPay)}</p>
+                  <p className="mt-3 text-4xl font-extrabold">{quoteTotalLabel(quote, totalToPay)}</p>
                 )}
                 <p className="mt-2 text-sm text-slate-300">{quote.travelFee === "out_of_range" ? "Travel: we'll confirm before you book" : "Travel included"}</p>
               </div>
@@ -212,11 +214,11 @@ export default function QuoteActions() {
           <div className="rounded-[28px] border border-slate-200 bg-slate-50 p-4">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-slate-900">{quoteDisplayState(quote) === "partial" ? "Priced portion (partial)" : "Quote total"}</p>
+                <p className="text-sm font-semibold text-slate-900">{quoteHasUnpricedLines(quote) ? "Priced so far" : "Quote total"}</p>
                 <p className="text-xs text-slate-500">Held under {quoteRequest.name || "your"} quote request</p>
               </div>
               <p className="text-3xl font-extrabold text-slate-900">
-                {quoteDisplayState(quote) === "review-only" ? "Custom quote required" : formatPrice(totalToPay)}
+                {quoteDisplayState(quote) === "review-only" ? "Custom quote required" : quoteTotalLabel(quote, totalToPay)}
               </p>
             </div>
             <div className="mt-4 text-sm text-slate-600">

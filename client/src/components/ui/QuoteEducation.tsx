@@ -1,43 +1,12 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { formatPrice, pricingData } from "@/data/pricing-data";
-import { Camera, Flame, MonitorSmartphone, Move3D, PanelTopClose, ScanSearch, ShieldCheck, Speaker, Wrench } from "lucide-react";
-
-const mountCards = [
-  {
-    title: "Fixed / low-profile mount",
-    icon: PanelTopClose,
-    price: `${formatPrice(pricingData.tvMounts.fixedSmall.price)}-${formatPrice(pricingData.tvMounts.fixedBig.price)}`,
-    bestFor: "A clean, flush look in bedrooms, offices, and straightforward living room installs.",
-    watchFor: "Great when you mostly watch straight-on. Not ideal if you need to tilt or pull the TV away from the wall.",
-  },
-  {
-    title: "Tilting mount",
-    icon: MonitorSmartphone,
-    price: `${formatPrice(pricingData.tvMounts.tiltingSmall.price)}-${formatPrice(pricingData.tvMounts.tiltingBig.price)}`,
-    bestFor: "Reducing glare or slightly angling a higher TV down toward the couch or bed.",
-    watchFor: "A smart middle ground for many medium and large TVs. It moves less than a full-motion mount.",
-  },
-  {
-    title: "Full-motion mount",
-    icon: Move3D,
-    price: `${formatPrice(pricingData.tvMounts.fullMotionSmall.price)}-${formatPrice(pricingData.tvMounts.fullMotionBig.price)}`,
-    bestFor: "Corner installs, larger rooms, or setups where you want the TV to swivel and extend.",
-    watchFor: "Best when you need flexibility. Larger TVs usually benefit from a quality full-motion mount and solid framing.",
-  },
-  {
-    title: "Fireplace / specialty setup",
-    icon: Flame,
-    price: `Install starts at ${formatPrice(pricingData.tvMounting.fireplace.price)}`,
-    bestFor: "Fireplace walls, stone, brick, and other specialty installs that need more planning.",
-    watchFor: "Fireplace and masonry jobs sometimes need photos before we confirm concealment or final complexity.",
-  },
-];
+import MountGuide from "@/components/pricing/MountGuide";
+import { Camera, ScanSearch, ShieldCheck, Speaker, Wrench } from "lucide-react";
 
 const trustCards = [
   {
     title: "Bring your mount or let us supply one",
     icon: ShieldCheck,
-    description: "Already have the right mount? Great. Need one? We can bring a fixed, tilting, or full-motion option and match it to your TV size.",
+    description: "Already have the right mount? Great. Need one? We can bring one and match it to your TV size.",
   },
   {
     title: "Drywall is simpler than brick or fireplace work",
@@ -66,29 +35,13 @@ export function QuoteEducation() {
     <section className="space-y-8">
       <div className="text-center">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-blue-600">Mount Guide</p>
-        <h2 className="mt-2 text-3xl font-extrabold text-slate-900 md:text-4xl">Choose the right mount and know what affects pricing</h2>
+        <h2 className="mt-2 text-3xl font-extrabold text-slate-900 md:text-4xl">Which mount do I need?</h2>
         <p className="mx-auto mt-3 max-w-3xl text-sm leading-7 text-slate-600 md:text-base">
-          Smaller TVs often do great on fixed or tilting mounts. Bigger screens, corner installs, and fireplaces usually need a stronger or more specialized option.
+          Already have a mount? Great, you can skip this. If not, pick by how you watch TV.
         </p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-4">
-        {mountCards.map((card) => (
-          <Card key={card.title} className="rounded-[28px] border-slate-200 shadow-sm">
-            <CardContent className="space-y-4 p-6">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                <card.icon className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">{card.title}</h3>
-                <p className="mt-1 text-sm font-semibold text-blue-600">{card.price}</p>
-              </div>
-              <p className="text-sm leading-6 text-slate-600">{card.bestFor}</p>
-              <p className="text-sm leading-6 text-slate-500">{card.watchFor}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <MountGuide />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         {trustCards.map((card) => (
