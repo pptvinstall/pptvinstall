@@ -626,9 +626,8 @@ export function buildLocalQuoteSummary(quote: QuoteResult, state: QuoteFormState
   }
 
   const serviceSummary = parts.length > 0 ? parts.join(", ") : "your installation";
-  const travelSummary = "Travel and route fit are reviewed before final booking; no automatic mileage fee is added from ZIP alone.";
 
-  return `This estimate covers ${serviceSummary}. ${travelSummary}`;
+  return `This estimate covers ${serviceSummary}.`;
 }
 
 /** Owner rule S-9: every house visit is at least $100. Shared-visit add-ons on a job that already meets the minimum keep their ~$50 add-on price. */

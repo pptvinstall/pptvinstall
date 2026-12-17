@@ -44,6 +44,7 @@ import {
 import { getSeasonalTheme } from "@/lib/seasonal-theme";
 import { trackEvent } from "@/lib/analytics";
 import { apiRequest } from "@/lib/queryClient";
+import { checkPromo, withPromoLine } from "@/lib/promo";
 import { getTravelContext, getTravelDayLabel } from "@/lib/travel-pricing";
 import type {
   MicrophonePermissionState,
@@ -244,6 +245,23 @@ export function useQuoteState() {
       ? `Bundle Discount (${tvGroupCount} TVs)`
       : "Bundle Discount";
   }, [formState.moveProject.enabled, quote]);
+
+  // The promo is worked out from the base quote and never saved into it, so it can't be taken off twice.
+  const promo = useMemo(
+    () =>
+      quote
+        ? checkPromo({
+            code: promoCodeInput,
+            currentCode: seasonalTheme.promoCode,
+            currentDiscount: seasonalTheme.promoDiscount,
+            total: quote.total,
+            groups: quote.groups,
+            priceIsFinal: quoteDisplayState(quote) === "firm",
+          })
+        : null,
+    [promoCodeInput, quote, seasonalTheme],
+  );
+  const totalToPay = quote ? quote.total - (promo?.amount ?? 0) : 0;
 
   const describeOutletFollowUpNeeded = useMemo(
     () =>
@@ -515,10 +533,15 @@ export function useQuoteState() {
         mode: "voice",
         message: prompt,
       });
+      // No ZIP heard means travel is confirmed with the customer, not promised as included.
+      const spokenTravel = getTravelContext(extractZipFromDescription(prompt));
       setQuote(
-        normalizeQuoteForDisplayTotals(
-          normalizeAiQuote(extractJson<FullAiQuoteResponse>(raw)),
-        ),
+        normalizeQuoteForDisplayTotals({
+          ...normalizeAiQuote(extractJson<FullAiQuoteResponse>(raw)),
+          travelTier: spokenTravel.tier,
+          travelFee: spokenTravel.fee,
+          travelContext: spokenTravel,
+        }),
       );
       setQuoteSourceMode("voice");
       setDescribeOutletAnswer(null);
@@ -600,10 +623,10 @@ export function useQuoteState() {
     // record, so a later pricing change can never rewrite this quote.
     const quoteSnapshot = createWebsiteQuoteSnapshot({
       form: formState,
-      groups: nextQuote.groups,
+      groups: withPromoLine(nextQuote.groups, promo),
       subtotal: nextQuote.subtotal,
-      discount: nextQuote.discount,
-      total: nextQuote.total,
+      discount: nextQuote.discount + (promo?.amount ?? 0),
+      total: totalToPay,
       flags: nextQuote.flags,
       requiresReview: nextQuote.requiresReview ?? false,
       reviewReasons: nextQuote.reviewReasons ?? [],
@@ -613,9 +636,9 @@ export function useQuoteState() {
     });
     const payload: PendingQuoteStorage = {
       zipCode: /^\d{5}$/.test(formState.zipCode) ? formState.zipCode : undefined,
-      total: nextQuote.total,
+      total: totalToPay,
       summary: nextQuote.summary,
-      groups: nextQuote.groups,
+      groups: withPromoLine(nextQuote.groups, promo),
       flags: nextQuote.flags,
       followUp: nextQuote.followUp,
       promoCode: promoCodeInput.trim() || undefined,
@@ -724,8 +747,8 @@ export function useQuoteState() {
       await apiRequest("POST", "/api/quote-request", {
         name: quoteRequest.name.trim(),
         phone: quoteRequest.phone.trim(),
-        quoteTotal: quote.total,
-        quoteItems: flattenQuoteItems(quote.groups),
+        quoteTotal: totalToPay,
+        quoteItems: flattenQuoteItems(withPromoLine(quote.groups, promo)),
         quoteSummary: [quote.summary, contactSummary].filter(Boolean).join("\n\n"),
         zipCode: formState.zipCode || "N/A",
         // Issue #35 flag propagation: review state reaches the owner inquiry.
@@ -938,6 +961,7 @@ export function useQuoteState() {
     zipError, setZipError,
     // promo
     promoCodeInput, setPromoCodeInput,
+    promo, totalToPay,
     // contact
     quoteRequest, setQuoteRequest,
     quoteRequestError, quoteRequestStatus,

@@ -1,3 +1,4 @@
+import { signedDollars } from "@shared/signed-dollars";
 import { createGuardedTransport, outboundSuppressed } from "./outbound";
 import { format } from "date-fns";
 import { addHours, formatICSDate, parseBookingDateTime } from "./services/calendarService";
@@ -91,12 +92,12 @@ function parseLineItems(booking: any): LineItem[] {
 
 function renderItemsHtml(items: LineItem[]) {
   return items
-    .map((item) => `<tr><td style="padding:8px 0;color:#334155;">${item.name}</td><td style="padding:8px 0;text-align:right;font-weight:700;color:#0f172a;">$${Math.abs(item.total)}</td></tr>`)
+    .map((item) => `<tr><td style="padding:8px 0;color:#334155;">${item.name}</td><td style="padding:8px 0;text-align:right;font-weight:700;color:#0f172a;">${signedDollars(item.total)}</td></tr>`)
     .join("");
 }
 
 function renderItemsText(items: LineItem[]) {
-  return items.map((item) => `- ${item.name}: $${Math.abs(item.total)}`).join("\n");
+  return items.map((item) => `- ${item.name}: ${signedDollars(item.total)}`).join("\n");
 }
 
 function getGoogleCalendarUrl(booking: any, summary: string) {

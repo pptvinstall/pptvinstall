@@ -19,6 +19,7 @@ import { useQuoteContext, businessPhone, telHref, mailtoHref } from "@/component
 export default function QuoteActions() {
   const {
     quote,
+    totalToPay,
     step,
     setStep,
     setLocation,
@@ -95,9 +96,9 @@ export default function QuoteActions() {
                 {quoteDisplayState(quote) === "review-only" ? (
                   <p className="mt-3 text-3xl font-extrabold">Custom quote required</p>
                 ) : (
-                  <p className="mt-3 text-4xl font-extrabold">{formatPrice(quote.total)}</p>
+                  <p className="mt-3 text-4xl font-extrabold">{formatPrice(totalToPay)}</p>
                 )}
-                <p className="mt-2 text-sm text-slate-300">Travel: reviewed before booking</p>
+                <p className="mt-2 text-sm text-slate-300">{quote.travelFee === "out_of_range" ? "Travel: we'll confirm before you book" : "Travel included"}</p>
               </div>
 
               <div className="space-y-3">
@@ -215,7 +216,7 @@ export default function QuoteActions() {
                 <p className="text-xs text-slate-500">Held under {quoteRequest.name || "your"} quote request</p>
               </div>
               <p className="text-3xl font-extrabold text-slate-900">
-                {quoteDisplayState(quote) === "review-only" ? "Custom quote required" : formatPrice(quote.total)}
+                {quoteDisplayState(quote) === "review-only" ? "Custom quote required" : formatPrice(totalToPay)}
               </p>
             </div>
             <div className="mt-4 text-sm text-slate-600">

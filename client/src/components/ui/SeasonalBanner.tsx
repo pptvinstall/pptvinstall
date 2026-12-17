@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
 import { getSeasonalTheme } from "@/lib/seasonal-theme";
+import { MIN_JOB, promoDollars } from "@/lib/promo";
 import { cn } from "@/lib/utils";
 
 export default function SeasonalBanner() {
@@ -20,6 +21,9 @@ export default function SeasonalBanner() {
     setIsVisible(!wasDismissed);
   }, [storageKey, theme.promoDiscount]);
 
+  const dollars = promoDollars(theme.promoDiscount);
+  const minimum = dollars === null ? "" : `, jobs $${MIN_JOB + dollars}+`;
+
   if (theme.promoDiscount === null || !isVisible) {
     return null;
   }
@@ -35,9 +39,9 @@ export default function SeasonalBanner() {
       >
         <div className="container mx-auto flex items-center justify-center gap-3 px-4 py-3 text-sm font-semibold">
           <span className="shrink-0">{theme.emoji}</span>
-          <p className="truncate text-center">
+          <p className="pr-6 text-center">
             {theme.promoHeadline}
-            {theme.promoCode ? ` — Use code ${theme.promoCode} at booking` : ""}
+            {theme.promoCode ? ` — Code ${theme.promoCode}${minimum}` : ""}
           </p>
           <button
             type="button"

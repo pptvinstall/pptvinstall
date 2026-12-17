@@ -1,3 +1,4 @@
+import { signedDollars } from "@shared/signed-dollars";
 import { Card } from "@/components/ui/card";
 
 import type { PendingQuote } from "@/pages/booking/shared";
@@ -34,7 +35,7 @@ export default function QuoteSummaryCard({ pendingQuote, quoteExpanded, onToggle
                 {group.items.map((item) => (
                   <div key={`${group.title}-${item.name}`} className="flex items-start justify-between gap-3 text-sm text-slate-600">
                     <span>{item.qty && item.qty > 1 ? `${item.qty}x ${item.name}` : item.name}</span>
-                    <span className="font-semibold text-slate-900">${Math.abs(item.lineTotal)}</span>
+                    <span className="font-semibold text-slate-900">{signedDollars(item.lineTotal)}</span>
                   </div>
                 ))}
               </div>

@@ -20,7 +20,7 @@ const faqs = [
   {
     category: "Service Area & Prep",
     items: [
-      { q: "Do you serve my area?", a: "We serve greater Atlanta metro including Buckhead, Decatur, Marietta, Alpharetta, Roswell, Lawrenceville and more. Enter your zip in our quote tool for exact travel fee info." },
+      { q: "Do you serve my area?", a: "We serve greater Atlanta metro including Buckhead, Decatur, Marietta, Alpharetta, Roswell, Lawrenceville and more. There is no travel fee in our usual area. Farther out, we tell you about any travel cost before you book." },
       { q: "Do I need to provide anything?", a: "Just the TV and access to your space. We bring all tools. We can provide a mount if needed (see pricing)." },
       { q: "How long does a typical install take?", a: "Single TV mount takes 45-90 minutes. Multiple TVs or wire concealment may take 2-4 hours." },
     ],

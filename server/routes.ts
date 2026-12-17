@@ -1,3 +1,4 @@
+import { signedDollars } from "@shared/signed-dollars";
 import type { Express, NextFunction, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { timingSafeEqual } from "crypto";
@@ -573,7 +574,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     }
 
     const itemsList = quoteItems
-      .map((item) => `  • ${item.name ?? "Service"}: $${Number(item.price ?? 0) * Number(item.qty ?? 1)}`)
+      .map((item) => `  • ${item.name ?? "Service"}: ${signedDollars(Number(item.price ?? 0) * Number(item.qty ?? 1))}`)
       .join("\n");
 
     // Issue #35 flag propagation: review state is explicit in the owner
