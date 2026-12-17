@@ -859,9 +859,9 @@ export default function QuoteStepForm() {
                       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                         <div className="flex items-center gap-2 font-semibold">
                           <AlertCircle className="h-4 w-4 shrink-0" />
-                          <span>Route review needed</span>
+                          <span>A little outside our usual area</span>
                         </div>
-                        <p className="mt-1">This ZIP isn&apos;t in our quick lookup. We&apos;ll review distance and route fit instead of applying an automatic fee.</p>
+                        <p className="mt-1">You can still get a price. If there&apos;s a travel cost, we&apos;ll tell you before you book.</p>
                       </div>
                     ) : (
                       <div className="rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">
@@ -870,7 +870,7 @@ export default function QuoteStepForm() {
                           <span>We serve {getAreaName(formState.zipCode)}</span>
                         </div>
                         <div className="mt-1.5 space-y-1">
-                          <p>Travel and route fit are reviewed before final booking. No automatic mileage fee is added from ZIP alone.</p>
+                          <p>No travel fee for this ZIP.</p>
                           {travelContext.availabilityNote ? <p className="text-xs opacity-80">{travelContext.availabilityNote}</p> : null}
                         </div>
                       </div>
@@ -980,9 +980,9 @@ export default function QuoteStepForm() {
                   <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                     <div className="flex items-center gap-2 font-semibold">
                       <AlertCircle className="h-4 w-4 shrink-0" />
-                      <span>Route review needed</span>
+                      <span>A little outside our usual area</span>
                     </div>
-                    <p className="mt-2">This ZIP isn&apos;t in our quick lookup. We&apos;ll review distance and route fit instead of applying an automatic fee.</p>
+                    <p className="mt-2">You can still get a price. If there&apos;s a travel cost, we&apos;ll tell you before you book.</p>
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">
@@ -991,7 +991,7 @@ export default function QuoteStepForm() {
                       <span>We serve {getAreaName(textZipCode)}</span>
                     </div>
                     <div className="mt-2 space-y-1 text-sm">
-                      <p>Travel and route fit are reviewed before final booking. No automatic mileage fee is added from ZIP alone.</p>
+                      <p>No travel fee for this ZIP.</p>
                       {textTravelContext.availabilityNote ? <p className="text-xs opacity-80">{textTravelContext.availabilityNote}</p> : null}
                     </div>
                   </div>

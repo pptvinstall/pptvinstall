@@ -1,5 +1,5 @@
 import { pricingData } from "@/data/pricing-data";
-import { getTravelContext, type TravelTier } from "@/lib/travel-pricing";
+import { FAR_ZIP_NOTE, getTravelContext, type TravelTier } from "@/lib/travel-pricing";
 
 export type MountType = "fixed" | "tilting" | "fullMotion";
 export type WallType = "drywall" | "brick" | "highrise";
@@ -284,7 +284,7 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
           dayType: "weekday" as const,
           origin: "Midtown Atlanta (Georgia Tech)",
           availabilityNote: null,
-          feeLabel: "No travel fee",
+          feeLabel: "Travel included",
           oneWayMiles: null,
           roundTripMiles: null,
         };
@@ -530,7 +530,7 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
   }
 
   if (travelTier === "out_of_range") {
-    flags.add("This ZIP is not in our quick route lookup. We may still serve it; distance and route fit will be reviewed before final booking.");
+    flags.add(FAR_ZIP_NOTE);
   }
 
   if (state.tvs.length >= 5) {

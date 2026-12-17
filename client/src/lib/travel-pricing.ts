@@ -1,34 +1,23 @@
 // travel-pricing.ts
-// Fuel-based travel pricing for Picture Perfect TV Install.
-// Vehicle reference: 2021 VW Atlas, ~20 MPG real-world Atlanta combined.
-// Gas price reference: ~$3.50/gal Atlanta (update COST_PER_MILE if prices change).
+// Travel rule for Picture Perfect TV Install.
 //
-// Business rule: distance never automatically disqualifies a job. Known ZIPs use a
-// quick reference route to estimate fuel. Unknown/far ZIPs stay serviceable and get
-// exact fuel/travel confirmed from the actual route before final booking.
+// Owner rule (Dec 17, 2026): no travel fee unless it really makes sense.
+// - ZIPs in the table below (the usual Metro Atlanta area): travel is included.
+// - Any other ZIP: no fee is added automatically. If the drive needs one, the
+//   customer is told the amount before booking. Distance never rejects a job.
+//
+// The tiers still give the pricing engine a reference distance. They never set
+// a customer price.
 
 export type DayType = "weekday" | "weekend";
 export type TravelTier = 0 | 1 | 2 | 3 | 4 | "out_of_range";
 
-const COST_PER_MILE = 0.175; // $3.50 gas / 20 MPG
+/** Shown for ZIPs outside the table. */
+export const FAR_ZIP_NOTE = "This ZIP is outside our usual area. If there's a travel cost, we'll tell you before you book.";
 
 // Origin coordinates (approximate zip centroids)
 // Weekday: Georgia Tech area (30332) - Midtown Atlanta
 // Weekend: Decatur home area (30034)
-
-// Quick ZIP route bands. These are lookup conveniences, NOT a service-area limit.
-// Tier 0: 0-10 mi one-way = local zone, fuel absorbed into the base price.
-// Tiers 1-4: estimated fuel only, based on representative round-trip mileage.
-// ZIPs outside this lookup are still serviceable; exact route mileage is confirmed
-// before booking so the fuel amount can be calculated accurately.
-
-export const TRAVEL_FEE: Record<0 | 1 | 2 | 3 | 4, number> = {
-  0: 0,
-  1: 6,
-  2: 9,
-  3: 11,
-  4: 15,
-};
 
 const ONE_WAY_MILES_ESTIMATE: Record<0 | 1 | 2 | 3 | 4, number> = {
   0: 8,
@@ -158,17 +147,9 @@ export function getTravelTier(zip: string): TravelTier {
   return tiers[zip] ?? "out_of_range";
 }
 
-function estimateFuelFee(oneWayMiles: number): number {
-  // Keep customer-facing travel simple: charge estimated fuel only and round up
-  // to the next whole dollar. Local Tier 0 trips remain absorbed in the base price.
-  return Math.ceil(oneWayMiles * 2 * COST_PER_MILE);
-}
-
-export function getTravelFee(zip: string): number | "out_of_range" {
-  const tier = getTravelTier(zip);
-  if (tier === "out_of_range") return "out_of_range";
-  if (tier === 0) return 0;
-  return estimateFuelFee(ONE_WAY_MILES_ESTIMATE[tier]);
+/** 0 = travel included. "out_of_range" = no automatic fee; confirmed with the customer before booking. */
+export function getTravelFee(zip: string): 0 | "out_of_range" {
+  return getTravelTier(zip) === "out_of_range" ? "out_of_range" : 0;
 }
 
 export function getTravelContext(zip: string): {
@@ -189,11 +170,7 @@ export function getTravelContext(zip: string): {
   const oneWayMiles = tier === "out_of_range" ? null : ONE_WAY_MILES_ESTIMATE[tier];
   const roundTripMiles = oneWayMiles === null ? null : oneWayMiles * 2;
 
-  const feeLabel = tier === "out_of_range"
-    ? "We travel to you — exact fuel is confirmed from the actual route"
-    : typeof fee === "number" && fee > 0
-      ? `Estimated fuel travel: $${fee}`
-      : "Local travel included";
+  const feeLabel = tier === "out_of_range" ? FAR_ZIP_NOTE : "Travel included";
 
   return { fee, tier, dayType, origin, availabilityNote, feeLabel, oneWayMiles, roundTripMiles };
 }

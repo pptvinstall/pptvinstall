@@ -97,7 +97,7 @@ export default function QuoteActions() {
                 ) : (
                   <p className="mt-3 text-4xl font-extrabold">{formatPrice(quote.total)}</p>
                 )}
-                <p className="mt-2 text-sm text-slate-300">Travel: reviewed before booking</p>
+                <p className="mt-2 text-sm text-slate-300">{quote.travelFee === "out_of_range" ? "Travel: we'll confirm before you book" : "Travel included"}</p>
               </div>
 
               <div className="space-y-3">

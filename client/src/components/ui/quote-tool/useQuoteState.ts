@@ -515,10 +515,15 @@ export function useQuoteState() {
         mode: "voice",
         message: prompt,
       });
+      // No ZIP heard means travel is confirmed with the customer, not promised as included.
+      const spokenTravel = getTravelContext(extractZipFromDescription(prompt));
       setQuote(
-        normalizeQuoteForDisplayTotals(
-          normalizeAiQuote(extractJson<FullAiQuoteResponse>(raw)),
-        ),
+        normalizeQuoteForDisplayTotals({
+          ...normalizeAiQuote(extractJson<FullAiQuoteResponse>(raw)),
+          travelTier: spokenTravel.tier,
+          travelFee: spokenTravel.fee,
+          travelContext: spokenTravel,
+        }),
       );
       setQuoteSourceMode("voice");
       setDescribeOutletAnswer(null);

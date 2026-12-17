@@ -75,7 +75,8 @@ export function buildAiQuotePrompt(message: string): string {
     "For standard non-fireplace wire concealment, if the customer clearly says the outlet is already close, nearby, directly below, or within 1–2 feet, keep the normal concealment pricing with no extra clarification.",
     "For standard non-fireplace wire concealment, if the customer clearly says the outlet is farther away or not nearby, keep the normal concealment pricing but add a flag that extra outlet work may need confirmation.",
     `If standard non-fireplace wire concealment is included and outlet distance is not clearly known, use this follow-up question exactly: "${"Is the existing outlet within 1–2 feet of where you want the TV mounted?"}"`,
-    "If the ZIP is unfamiliar or farther away, add a route-review flag; do not reject it automatically.",
+    "Never mention ZIP codes, distance, or travel in flags, summary, or followUp. The website shows travel separately.",
+    "Flags and followUp are read by the customer. Keep them short and in everyday words. Use at most 2 flags, unless a required photo or custom-quote flag above needs more. Never ask about something the customer already told you, such as a TV size they gave. Ask about each thing once: never repeat a flag in followUp.",
     "If a floodlight is included, make it a custom quote and add a flag about the exact device and existing outdoor wiring.",
     "If any camera system is included, make it a custom quote; wired DVR/NVR systems require especially careful scope review.",
     "Smart doorbells and other smart-home device installs are custom quotes until the exact device and scope are confirmed.",
@@ -269,6 +270,30 @@ export function reviewRequiredPayload(parsed: Record<string, unknown> | null, re
 }
 
 /**
+ * Removes AI notes that contradict or repeat what the customer already sees:
+ * travel notes (the page has its own travel box), size checks when every large
+ * TV has an exact size, and a wall check that the follow-up question also asks.
+ * Photo, fireplace, masonry and custom-quote notes are always kept.
+ */
+export function cleanAiFlags(flags: string[], followUp: string, tvs: Array<{ size: string; exactInches: number | null }>): string[] {
+  const keep = /photo|fireplace|brick|stone|masonry|custom|vesa|weight/i;
+  const sizesKnown = tvs.every((tv) => tv.size === "32-55" || tv.exactInches !== null);
+  const result: string[] = [];
+  for (const flag of flags) {
+    if (/\b(zip|travel|mileage|route)\b/i.test(flag)) continue;
+    if (!keep.test(flag)) {
+      if (sizesKnown && /\b(86|56\s*[-–]\s*85)\b/.test(flag)) {
+        if (/\bmounts?\b.*\b(compatible|fit)/i.test(flag)) result.push("Make sure each mount fits your TV's size.");
+        continue;
+      }
+      if (/\bdrywall\b/i.test(flag) && /\bdrywall\b/i.test(followUp)) continue;
+    }
+    result.push(flag);
+  }
+  return Array.from(new Set(result));
+}
+
+/**
  * Issue #35 S-10 — deterministic pricing convergence for the AI quote entry.
  *
  * The AI's job is scope extraction only (the same principle as JobOS intake:
@@ -352,9 +377,11 @@ export function applyDeterministicPricing(content: string): string {
     const quote = catalogPublicQuoteResult(validated.data);
     // The deterministic numbers are the only prices a customer sees: AI flags
     // or summary text carrying a "$" amount are dropped, never shown.
-    const aiFlags = Array.isArray(parsed.flags)
-      ? parsed.flags.filter((f): f is string => typeof f === "string" && !f.includes("$"))
-      : [];
+    const aiFlags = cleanAiFlags(
+      Array.isArray(parsed.flags) ? parsed.flags.filter((f): f is string => typeof f === "string" && !f.includes("$")) : [],
+      typeof parsed.followUp === "string" ? parsed.followUp : "",
+      tvs,
+    );
     const aiSummary = typeof parsed.summary === "string" && parsed.summary.trim() && !parsed.summary.includes("$") ? parsed.summary : null;
     const replacement = {
       groups: quote.groups,

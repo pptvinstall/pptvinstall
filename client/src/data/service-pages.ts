@@ -39,7 +39,7 @@ const VISIT_MINIMUM = 100;
 const SCHEDULE =
   "Weekday appointments begin after 5:30 PM, and weekend availability is generally 11:00 AM to 7:00 PM. The times shown during booking are the source of truth.";
 const TRAVEL =
-  "We're based in Metro Atlanta and travel for the right job. Farther jobs include a route-based travel amount that is confirmed before you book.";
+  "There's no travel fee in our usual Metro Atlanta area. For farther jobs, we tell you about any travel cost before you book.";
 
 export const servicePages: ServicePageData[] = [
   {

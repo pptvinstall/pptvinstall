@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, ShieldCheck } from "lucide-react";
 
 import { formatPrice } from "@/data/pricing-data";
 import { cn } from "@/lib/utils";
+import { FAR_ZIP_NOTE } from "@/lib/travel-pricing";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +13,7 @@ import {
   type OutletDistanceAnswer,
 } from "@/components/ui/quote-tool/shared";
 import { SelectorButton } from "@/components/ui/quote-tool/QuoteComponents";
-import { useQuoteContext } from "@/components/ui/quote-tool/useQuoteState";
+import { businessPhone, useQuoteContext } from "@/components/ui/quote-tool/useQuoteState";
 import QuotePackages from "@/components/ui/quote-tool/QuotePackages";
 
 type PaymentOptions = { labels: string[]; hostedCheckout: boolean; provider: string | null };
@@ -27,18 +28,14 @@ function PaymentPanel({ paymentOptions }: { paymentOptions: PaymentOptions }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Payment options</p>
-          <h5 className="mt-1 text-lg font-extrabold text-slate-900">Pick what works best after your quote is approved</h5>
+          <h5 className="mt-1 text-lg font-extrabold text-slate-900">How you can pay</h5>
           <p className="mt-2 text-sm font-semibold text-slate-800">{paymentOptions.labels.join(" · ")}</p>
           {paymentOptions.hostedCheckout ? (
             <div className="mt-3 rounded-xl border border-green-200 bg-green-50 p-3">
               <p className="text-xs font-bold uppercase tracking-wide text-green-800">Secure online checkout: {providerLabel(paymentOptions.provider)}</p>
               <p className="mt-1 text-xs leading-5 text-green-900">Card and eligible wallet payments open on the provider&apos;s hosted page. PPTVInstall never collects or stores your raw card number.</p>
             </div>
-          ) : (
-            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs leading-5 text-slate-600">Cash, Zelle and Apple Pay are available now. Secure card checkout will appear here automatically once the hosted payment provider is connected.</p>
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
     </div>
@@ -83,6 +80,13 @@ export default function QuoteResults() {
   // Issue #35: never render a $0 review-only quote as a price, and never
   // present a partial total as the whole price.
   const displayState = quoteDisplayState(quote);
+  const travelToConfirm = quote.travelFee === "out_of_range";
+  const promoCode = promoCodeInput.trim();
+  // One list of things to check. The far-ZIP note already has its own travel box.
+  const notesToCheck = [
+    ...reviewFlags,
+    ...(quote.followUp && quote.followUp !== OUTLET_DISTANCE_QUESTION ? [quote.followUp] : []),
+  ].filter((note) => note !== FAR_ZIP_NOTE);
 
   return (
     <motion.div
@@ -150,7 +154,7 @@ export default function QuoteResults() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className={cn("grid gap-4", promoCode ? "md:grid-cols-3" : "md:grid-cols-2")}>
         <div className="rounded-[28px] bg-slate-900 p-5 text-white shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-300">
             {displayState === "partial" ? "Priced Portion (Partial)" : "Estimated Total"}
@@ -165,30 +169,37 @@ export default function QuoteResults() {
               ? "Part of this job is custom-quoted, so there's no instant total. Send it for review and we'll confirm your price — nothing is booked or charged yet."
               : displayState === "partial"
                 ? "This total covers the priced items below only. The reviewed items are confirmed separately before booking — the final price may be higher."
-                : "This is the whole-project estimate based on the work selected below."}
+                : "This covers everything listed below."}
           </p>
         </div>
         <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Travel / Route</p>
-          <p className="mt-3 text-2xl font-extrabold text-slate-900">Reviewed</p>
-          <p className="mt-2 text-sm text-slate-500">Distance, access, and route fit are confirmed before final booking.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Travel</p>
+          <p className="mt-3 text-2xl font-extrabold text-slate-900">{travelToConfirm ? "We'll confirm" : "Included"}</p>
+          <p className="mt-2 text-sm text-slate-500">{travelToConfirm ? "If there's a travel cost, we'll tell you before you book." : "No travel fee for your ZIP."}</p>
         </div>
-        <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Promo</p>
-          <p className="mt-3 text-2xl font-extrabold text-slate-900">{promoCodeInput ? promoCodeInput : "None"}</p>
-          <p className="mt-2 text-sm text-slate-500">{promoCodeInput ? "Promo will be verified before final payment." : "No promo applied right now."}</p>
-        </div>
+        {promoCode ? (
+          <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Promo code</p>
+            <p className="mt-3 text-2xl font-extrabold text-slate-900">{promoCode}</p>
+            <p className="mt-2 text-sm text-slate-500">
+              {promoCode === seasonalTheme.promoCode && seasonalTheme.promoDiscount ? `${seasonalTheme.promoDiscount}. ` : ""}Not taken off the total yet. We&apos;ll confirm it with your booking.
+            </p>
+          </div>
+        ) : null}
       </div>
 
-      <PaymentPanel paymentOptions={paymentOptions} />
-
-      {reviewFlags.length > 0 ? reviewFlags.map((flag) => (
-        <Alert key={flag} className="border-amber-200 bg-amber-50 text-amber-900">
+      {notesToCheck.length > 0 ? (
+        <Alert className="border-amber-200 bg-amber-50 text-amber-900">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Heads up</AlertTitle>
-          <AlertDescription>{flag}</AlertDescription>
+          <AlertTitle>Please double-check</AlertTitle>
+          <AlertDescription>
+            <ul className="list-disc space-y-1 pl-5">
+              {notesToCheck.map((note) => <li key={note}>{note}</li>)}
+            </ul>
+            <p className="mt-2">Something different? Tap Edit Quote, or text {businessPhone}.</p>
+          </AlertDescription>
         </Alert>
-      )) : null}
+      ) : null}
 
       {reviewNeedsPhotoHelper ? (
         <p className="text-sm text-slate-500">
@@ -213,7 +224,6 @@ export default function QuoteResults() {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Itemized estimate</p>
           <h5 id="itemized-estimate-heading" className="mt-1 text-xl font-extrabold text-slate-900">What you&apos;re paying for</h5>
-          <p className="mt-1 text-sm text-slate-500">Every priced line below rolls into the whole-project total above.</p>
         </div>
 
         <div className="space-y-4">
@@ -235,54 +245,40 @@ export default function QuoteResults() {
                   </div>
                 ))}
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-sm font-bold">
-                <span className="text-slate-500">Subtotal</span>
-                <span className="text-slate-900">{formatPrice(group.subtotal)}</span>
-              </div>
+              {group.items.length > 1 ? (
+                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-sm font-bold">
+                  <span className="text-slate-500">Subtotal</span>
+                  <span className="text-slate-900">{formatPrice(group.subtotal)}</span>
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
       </section>
 
       <div className="rounded-[28px] bg-slate-900 p-5 text-white">
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-slate-300">Subtotal</span>
-          <span>{formatPrice(quote.subtotal)}</span>
-        </div>
         {quote.discount > 0 ? (
-          <div className="mt-2 flex items-center justify-between text-sm text-green-300">
-            <span>{reviewDiscountLabel}</span>
-            <span>-{formatPrice(quote.discount)}</span>
+          <div className="mb-4 space-y-2 border-b border-white/10 pb-4 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-300">Subtotal</span>
+              <span>{formatPrice(quote.subtotal)}</span>
+            </div>
+            <div className="flex items-center justify-between text-green-300">
+              <span>{reviewDiscountLabel}</span>
+              <span>-{formatPrice(quote.discount)}</span>
+            </div>
           </div>
         ) : null}
-        {quote.travelFee !== "out_of_range" && quote.travelFee > 0 ? (
-          <div className="mt-2 flex items-center justify-between text-sm text-slate-200">
-            <span>Travel fee</span>
-            <span>+{formatPrice(quote.travelFee)}</span>
-          </div>
-        ) : null}
-        <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4 text-xl font-extrabold">
+        <div className="flex items-center justify-between text-xl font-extrabold">
           <span>{displayState === "partial" ? "PRICED PORTION (PARTIAL)" : "TOTAL"}</span>
           <span>{displayState === "review-only" ? "Custom quote required" : formatPrice(quote.total)}</span>
         </div>
       </div>
 
-      {quote.followUp && quote.followUp !== OUTLET_DISTANCE_QUESTION ? (
-        <Alert className="border-amber-200 bg-amber-50 text-amber-900">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>One thing to confirm</AlertTitle>
-          <AlertDescription>{quote.followUp}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {seasonalTheme.promoCode ? (
-        <div className="rounded-3xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
-          Promo available this season: <strong>{seasonalTheme.promoCode}</strong>. We&apos;ll verify it during booking rather than auto-applying it here.
-        </div>
-      ) : null}
+      <PaymentPanel paymentOptions={paymentOptions} />
 
       <p className="text-xs font-medium text-slate-500">
-        Final pricing may vary for complex installs. We confirm anything unusual before work begins.
+        If anything on site changes the price, we&apos;ll tell you before we start.
       </p>
 
       <div className="grid gap-3 md:grid-cols-2">
