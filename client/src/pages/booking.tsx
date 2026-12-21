@@ -65,7 +65,12 @@ export default function Booking() {
   function useSavedDetails() {
     const saved = loadBookingDetails();
     if (!saved) { setHasSavedDetails(false); return; }
-    setDetails(current => ({ ...current, ...saved }));
+    if (pendingQuote?.zipCode && pendingQuote.zipCode !== saved.zipCode) {
+      // The saved address is for another ZIP; do not silently change a priced quote.\n      setDetails(current => ({ ...current, firstName: saved.firstName, lastName: saved.lastName, phone: saved.phone, email: saved.email }));
+      toast({ title: "Contact details added", description: "Your saved address is in a different ZIP. Enter the address for this quote." });
+    } else {
+      setDetails(current => ({ ...current, ...saved }));
+    }
     setErrors({});
   }
 
