@@ -175,20 +175,42 @@ export async function verifyTurnstileToken(token: string, ipAddress: string) {
 }
 
 export async function requestAnthropicQuote(message: string) {
-  return requestAnthropicText("Return only valid JSON for a full structured quote.", buildAiQuotePrompt(message), 4_000);
+  const ask = () => requestAnthropicText("Return only valid JSON for a full structured quote.", buildAiQuotePrompt(message), 4_000);
+  const first = await ask();
+  // Once in a while the answer isn't usable. Ask one more time before sending the
+  // customer to "we'll confirm your price". A second bad answer still goes to review.
+  return parseAiQuoteJson(first) ? first : ask();
 }
 
-function parseAiQuoteJson(content: string): Record<string, unknown> | null {
-  const trimmed = content.trim().replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-  const start = trimmed.indexOf("{");
-  const end = trimmed.lastIndexOf("}");
-  if (start === -1 || end <= start) return null;
-  try {
-    const parsed = JSON.parse(trimmed.slice(start, end + 1)) as unknown;
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
+/** The first complete {...} starting at `start`, ignoring braces inside quoted text. */
+function sliceJsonObject(text: string, start: number): string | null {
+  let depth = 0;
+  let quoted = false;
+  for (let i = start; i < text.length; i += 1) {
+    const char = text[i];
+    if (quoted) {
+      if (char === "\\") i += 1;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === "{") depth += 1;
+    else if (char === "}" && --depth === 0) return text.slice(start, i + 1);
   }
+  return null;
+}
+
+/** Finds the quote even when the AI adds a sentence before or after it. */
+function parseAiQuoteJson(content: string): Record<string, unknown> | null {
+  for (let start = content.indexOf("{"); start !== -1; start = content.indexOf("{", start + 1)) {
+    const candidate = sliceJsonObject(content, start);
+    if (!candidate) continue;
+    try {
+      const parsed = JSON.parse(candidate) as unknown;
+      if (parsed && typeof parsed === "object") return parsed as Record<string, unknown>;
+    } catch {
+      // Not the quote. Keep looking.
+    }
+  }
+  return null;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -430,7 +452,8 @@ function readReplyText(data: AnthropicReply, emptyMessage: string): string {
   if (data.stop_reason === "max_tokens" || data.stop_reason === "refusal") {
     throw new Error(`The AI answer was incomplete (${data.stop_reason}).`);
   }
-  const text = data.content?.find((block) => block.type === "text")?.text;
+  // The answer can arrive in more than one piece, so read them all.
+  const text = data.content?.filter((block) => block.type === "text").map((block) => block.text ?? "").join("");
   if (!text) throw new Error(emptyMessage);
   return text;
 }

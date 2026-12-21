@@ -5,7 +5,7 @@ process.env.ANTHROPIC_API_KEY = "test-key-not-real";
 delete process.env.ANTHROPIC_VISION_MODEL;
 for (const key of ["OUTBOUND_MODE", "STAGING"]) delete process.env[key];
 
-const { ANTHROPIC_MODEL, requestAnthropicQuote, requestAnthropicText, requestAnthropicVision } = await import("../../server/services/aiQuoteService");
+const { ANTHROPIC_MODEL, applyDeterministicPricing, requestAnthropicQuote, requestAnthropicText, requestAnthropicVision } = await import("../../server/services/aiQuoteService");
 
 // Every request is answered by this stand-in. Nothing reaches the internet.
 async function capture(run: () => Promise<string>, reply: unknown = { stop_reason: "end_turn", content: [{ type: "text", text: "{}" }] }) {
@@ -55,4 +55,48 @@ test("a cut-off or declined answer is an error, never a half-finished quote", as
     await assert.rejects(capture(() => requestAnthropicQuote("Mount a TV"), reply), /incomplete/);
     await assert.rejects(capture(() => requestAnthropicVision("s", "p", image, 3000), reply), /incomplete/);
   }
+});
+
+const goodQuote = '{"scope":{"form":{"tvs":[{"size":"32-55","exactInches":55}]}},"summary":"One {55} inch TV"}';
+
+/** Answers each request with the next reply in line. */
+async function withReplies(texts: string[][], run: () => Promise<string>) {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    const parts = texts[Math.min(calls++, texts.length - 1)];
+    return new Response(JSON.stringify({ stop_reason: "end_turn", content: parts.map((text) => ({ type: "text", text })) }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    return { text: await run(), calls };
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+test("a quote with extra words around it, or split in pieces, still gets a price", async () => {
+  for (const parts of [
+    [goodQuote],
+    ["Here is {the} quote:\n```json\n" + goodQuote + "\n```\nLet me know {if} that helps."],
+    ["Let me read that.", goodQuote],
+    [goodQuote.slice(0, 40), goodQuote.slice(40)],
+  ]) {
+    const { text, calls } = await withReplies([parts], () => requestAnthropicQuote("Mount a 55 inch TV"));
+    assert.equal(calls, 1);
+    const quote = JSON.parse(applyDeterministicPricing(text));
+    assert.equal(quote.requiresReview, false);
+    assert.equal(quote.total, 100);
+  }
+});
+
+test("an unreadable answer is tried once more, then goes to review with no made-up price", async () => {
+  const recovered = await withReplies([["Sorry, what size?"], [goodQuote]], () => requestAnthropicQuote("Mount a TV"));
+  assert.equal(recovered.calls, 2);
+  assert.equal(JSON.parse(applyDeterministicPricing(recovered.text)).total, 100);
+
+  const failed = await withReplies([["Sorry, what size?"]], () => requestAnthropicQuote("Mount a TV"));
+  assert.equal(failed.calls, 2);
+  const quote = JSON.parse(applyDeterministicPricing(failed.text));
+  assert.equal(quote.requiresReview, true);
+  assert.equal(quote.total, 0);
 });
