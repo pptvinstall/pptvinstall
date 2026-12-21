@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getCityBySlug } from "../client/src/data/city-pages";
 import { getPageMetadata } from "../client/src/lib/page-metadata";
+import { applyPageBody } from "./pageBody";
 
 function escapeHtml(value: string) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -82,7 +83,7 @@ export function serveStaticFrom(app: Express, distPath: string) {
     }
 
     const template = fs.readFileSync(indexPath, "utf8");
-    const { html, metadata } = applyDocumentMetadata(template, req.path);
+    const { html, metadata } = applyDocumentMetadata(applyPageBody(template, req.path), req.path);
     res.setHeader("Cache-Control", metadata.sensitive ? "no-store" : "no-cache");
     res.setHeader("X-Content-Type-Options", "nosniff");
     if (metadata.robots.startsWith("noindex")) res.setHeader("X-Robots-Tag", metadata.robots);
