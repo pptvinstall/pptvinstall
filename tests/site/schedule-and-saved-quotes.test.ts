@@ -66,6 +66,13 @@ test("travel time, closing time and existing jobs are respected", () => {
   assert.equal(startsForDate(saturday)[0], "11:00 AM");
 });
 
+test("Christmas Day 2026 offers no booking starts, without changing adjacent dates", () => {
+  assert.deepEqual(startsForDate("2026-12-25"), []);
+  assert.deepEqual(startsForDate("2026-12-24"), ["5:30 PM", "6:00 PM", "6:30 PM", "7:00 PM"]);
+  assert.equal(startsForDate("2026-12-26")[0], "11:00 AM");
+  assert.ok(startsForDate("2027-12-25").length > 0, "future holiday schedules are not assumed");
+});
+
 test("bookings made before this change keep the two hours they were given", () => {
   const old = JSON.stringify({ quoteGroups: quote(tv({ sizeChoice: "91-98" })).groups });
   assert.equal(savedBlockMinutes(old), 120);

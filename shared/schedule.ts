@@ -14,6 +14,8 @@ export type DayBooking = { appointmentTime: string; pricingBreakdown?: unknown }
 
 /** dateKey is YYYY-MM-DD. Noon UTC keeps the weekday right in every time zone. */
 export function startsForDate(dateKey: string): string[] {
+  // Owner-confirmed closure: Christmas Day 2026. Normal hours resume afterwards.
+  if (dateKey === "2026-12-25") return [];
   const day = new Date(`${dateKey}T12:00:00Z`).getUTCDay();
   return day === 0 || day === 6 ? WEEKEND_STARTS : WEEKDAY_STARTS;
 }
