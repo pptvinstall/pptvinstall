@@ -21,14 +21,14 @@ async function shrinkPhoto(file: File): Promise<string> {
   }
 }
 
-export default function PhotoPicker({ id, label, photo, onChange }: { id: string; label: string; photo?: string; onChange: (photo: string | null) => void }) {
+export default function PhotoPicker({ id, label, photo, onChange, limitReached = false }: { id: string; label: string; photo?: string; limitReached?: boolean; onChange: (photo: string | null) => void }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   if (photo) {
     return (
       <div className="flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 p-3">
-        <img src={photo} alt="Your photo" className="h-16 w-16 rounded-xl object-cover" />
-        <p className="flex-1 text-sm font-semibold text-green-900">Photo added. We&apos;ll get it when you send your quote.</p>
+        <img src={photo} alt={label} className="h-16 w-16 rounded-xl object-cover" />
+        <p className="flex-1 text-sm font-semibold text-green-900">{label}: added.</p>
         <button type="button" aria-label="Remove photo" onClick={() => onChange(null)} className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-white"><X className="h-5 w-5" /></button>
       </div>
     );
@@ -43,6 +43,7 @@ export default function PhotoPicker({ id, label, photo, onChange }: { id: string
         id={id}
         type="file"
         accept="image/*"
+        disabled={busy || limitReached}
         className="sr-only"
         onChange={async (event) => {
           const file = event.target.files?.[0];
@@ -54,6 +55,7 @@ export default function PhotoPicker({ id, label, photo, onChange }: { id: string
           setBusy(false);
         }}
       />
+      {limitReached ? <p className="mt-2 text-xs text-slate-500">Photo limit reached. Remove a photo to add another.</p> : null}
       {failed ? <p className="mt-2 text-sm text-red-600">We couldn&apos;t open that photo. Try another one, or text it to 404-702-4748.</p> : null}
     </div>
   );
