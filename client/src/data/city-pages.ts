@@ -81,7 +81,7 @@ export const cityPages: CityPageData[] = [
       {
         question: "How far is Marietta from your home base?",
         answer:
-          "We serve Marietta and review distance, access, route fit, schedule, and the total job before confirming the appointment. We do not add an automatic mileage fee from ZIP alone.",
+          "We serve Marietta, and there's no travel fee.",
       },
       {
         question: "Can you mount a TV above a brick fireplace in Marietta?",
@@ -114,7 +114,7 @@ export const cityPages: CityPageData[] = [
       {
         question: "Is there a travel fee for Alpharetta?",
         answer:
-          "Alpharetta is within our broader working area. Distance and route fit are reviewed case-by-case; we do not apply an automatic ZIP-based travel fee.",
+          "No. Alpharetta is in our usual area, so there's no travel fee.",
       },
       {
         question: "Do you install Nest or Ring doorbells in Alpharetta?",
@@ -193,7 +193,7 @@ export const cityPages: CityPageData[] = [
       {
         question: "Is there a travel fee for Lawrenceville?",
         answer:
-          "We do not apply an automatic ZIP-based travel fee. Distance, access, route fit, schedule, and the total job are reviewed case-by-case before final booking.",
+          "No. Lawrenceville is in our usual area, so there's no travel fee.",
       },
       {
         question: "Do you work in new construction homes in Gwinnett County?",
@@ -221,7 +221,7 @@ export const cityPages: CityPageData[] = [
       {
         question: "Is Sandy Springs in your free travel zone?",
         answer:
-          "We serve Sandy Springs and do not apply an automatic mileage fee from ZIP alone. Route fit, access, schedule, and the total job are reviewed before final booking.",
+          "Yes. Sandy Springs is in our usual area, so there's no travel fee.",
       },
       {
         question: "Do you do TV installs in Sandy Springs apartments?",

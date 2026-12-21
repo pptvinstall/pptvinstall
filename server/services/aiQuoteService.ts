@@ -1,3 +1,4 @@
+import { tierPriceLabel, tvPriceTiers } from "../../client/src/data/tv-prices";
 import "../env";
 import { pricingData } from "../../client/src/data/pricing-data";
 import { catalogPublicQuoteResult, publicQuoteRequestSchema } from "../../shared/pricing/publicQuote";
@@ -48,26 +49,33 @@ export function getAiQuoteProtectionConfig() {
   };
 }
 
+const TV_SIZE_CHOICES = ["56-85", "86-90", "91-98", "99+", "86+", "unsure"] as const;
+function isTvSizeChoice(value: unknown): value is (typeof TV_SIZE_CHOICES)[number] {
+  return (TV_SIZE_CHOICES as readonly unknown[]).includes(value);
+}
+
 export function buildAiQuotePrompt(message: string): string {
   return [
     "You are a pricing assistant for Picture Perfect TV Install.",
     "Use ONLY the canonical fixed-price data and policy rules below as the source of truth.",
     "Return ONLY valid JSON. No markdown. No preamble.",
     "Return this exact schema:",
-    '{"groups":[{"title":"string","subtitle":"optional string","items":[{"name":"string","price":0,"qty":1,"lineTotal":0,"isDiscount":false}],"subtotal":0}],"subtotal":0,"discount":0,"total":0,"summary":"string","flags":["string"],"followUp":"optional string","scope":{"form":{"tvs":[{"size":"32-55 or 56+","sizeChoice":null,"exactInches":null,"model":null,"wallType":"drywall","location":"standard","hasMount":true,"mountType":null,"wireConcealment":false,"outletDistance":null,"unmounting":false}],"cameras":[],"doorbell":false,"doorbellBrand":"","soundbar":false,"surroundSound":false,"floodlight":false,"handymanMinutes":0,"zipCode":""},"standalone":{"removalCount":0,"troubleshootingMinutes":0,"wireManagementLocations":0,"deviceSetup":false,"sharedUnmountCount":0}}}',
+    '{"groups":[{"title":"string","subtitle":"optional string","items":[{"name":"string","price":0,"qty":1,"lineTotal":0,"isDiscount":false}],"subtotal":0}],"subtotal":0,"discount":0,"total":0,"summary":"string","flags":["string"],"followUp":"optional string","scope":{"form":{"tvs":[{"size":"32-55 or 56+","sizeChoice":null,"exactInches":null,"model":null,"wallType":"drywall","location":"standard","hasMount":true,"mountType":null,"wireConcealment":false,"cableCover":false,"outletDistance":null,"unmounting":false}],"cameras":[],"doorbell":false,"doorbellBrand":"","soundbar":false,"surroundSound":false,"floodlight":false,"handymanMinutes":0,"zipCode":""},"standalone":{"removalCount":0,"troubleshootingMinutes":0,"wireManagementLocations":0,"deviceSetup":false,"sharedUnmountCount":0}}}',
     "The scope object is a factual extraction of the job for our deterministic pricing engine — it must contain ONLY facts the customer stated, never prices. Use the defaults shown for anything the customer did not specify. size is \"56+\" when the TV is 56 inches or larger, otherwise \"32-55\". exactInches is the exact diagonal when the customer gave one, else null. model is the exact model text when given, else null. hasMount is true unless the customer needs us to supply a mount; mountType is the requested mount type (fixed, tilting, or fullMotion) when we supply it, else null. outletDistance is \"near\" or \"far\" only when the customer clearly described the outlet distance, else null.",
     "Use TV groups plus one Shared Services group whenever appropriate.",
     "Evaluate wall type, fireplace risk, and wire concealment per TV group, not globally across the whole job.",
     "A fireplace TV should use one coherent fireplace pricing path per TV. Do not stack Standard TV Mounting, Over Fireplace TV Mounting, and Non-Drywall add-on together for the same fireplace TV.",
     "For a TV over a brick fireplace with a customer-provided mount, prefer a single fireplace mounting line item such as 'Fireplace TV Mounting (Customer's Mount)' rather than overlapping complexity lines.",
-    "Fireplace mounting starts at $200 on any surface and is the complete starting charge for that fireplace TV. Do not add a separate non-drywall or brick/masonry surcharge to the same fireplace TV. On drywall the $200 fireplace price is firm. For a brick or stone fireplace, $200 is a STARTING price only: add a flag asking the customer for photos of the fireplace and stating the final price is confirmed after a quick photo review — never present a brick/stone fireplace total as final.",
+    "Fireplace mounting for TVs up to 85 inches starts at $200 on any surface and is the complete starting charge for that fireplace TV. Do not add a separate non-drywall or brick/masonry surcharge to the same fireplace TV. On drywall the $200 fireplace price is firm. For a brick or stone fireplace, $200 is a STARTING price only: add a flag asking the customer for photos of the fireplace and stating the final price is confirmed after a quick photo review — never present a brick/stone fireplace total as final.",
     "Do not apply automatic discounts. Set quote-level discount to 0 unless an explicitly approved promotion is provided in the customer request.",
     "Multi-TV, repeat-customer, referral, mount-bundle, and multi-outlet discounts are owner-approved case-by-case and must never be invented by the quote assistant.",
-    "Custom-quote policy: soundbars, outdoor installs, commercial work, projector/projector-screen assistance, selective smart-home devices, unusual specialty finishes, very large TVs, helper-required jobs, troubleshooting, and complex high-rise access must NOT receive an invented fixed price.",
-    "A TV the customer describes as 86 inches or larger must NEVER receive a fixed mounting price: use a $0 line item ending in '— custom quote', record its exactInches and model in the scope object, and add a flag that we confirm the exact model, weight, VESA pattern, and mount compatibility before quoting. 85 inches and smaller follows normal pricing.",
-    "For every TV that is 56 inches or larger, also record sizeChoice in the scope object: \"56-85\" when the customer places it in that range, \"86+\" when it is 86 inches or larger, and \"unsure\" when the customer has not confirmed the size range. Never guess a size range the customer did not state.",
+    "Custom-quote policy: soundbars, outdoor installs, commercial work, projector/projector-screen assistance, selective smart-home devices, unusual specialty finishes, helper-required jobs, networking, furniture assembly, troubleshooting, and complex high-rise access must NOT receive an invented fixed price.",
+    `TV mounting price by size, standard wall / above a drywall fireplace: ${tvPriceTiers.map((tier) => `${tier.label} ${tierPriceLabel(tier, "standard")} / ${tierPriceLabel(tier, "fireplace")}`).join("; ")}. The website sets the final numbers from the scope object.`,
+    "For any TV 86 inches or larger, record exactInches and model in the scope object when the customer gave them. If the model is missing, ask for the TV model number in followUp. Never say a TV this size is confirmed or ready to book: the model, weight and mount are checked first.",
+    'For every TV that is 56 inches or larger, also record sizeChoice in the scope object: "56-85", "86-90", "91-98" or "99+" when the customer states a size in that range, "86+" when they only say it is over 85 inches, and "unsure" when they have not given a size. Never guess a size the customer did not state.',
     "For a custom-quote item, include a $0 line item whose name ends with '— custom quote' and add a flag explaining what must be reviewed.",
-    "PPTVInstall is not a general handyman service. Do not quote furniture assembly, shelves, mirrors, ceiling fans, TV repair, or broad electrical/home-theater wiring as standard services.",
+    "Furniture assembly, shelves, mirrors and other specialty work are custom quotes: $0 line item, never a price. We do not do TV repair or broad electrical/home-theater wiring.",
+    "A service visit starts at $100. Never mention a lower minimum: only the owner can approve one.",
     "Travel policy: never add an automatic mileage or ZIP travel fee. Distance, route fit, access, schedule, and total ticket are reviewed case-by-case before final booking.",
     "If fireplace wire concealment is requested, include a $0 line item named 'Wire concealment assessment required' and add a flag about photo assessment.",
     "If one TV is over a fireplace and another TV is a standard drywall install, only the fireplace TV should use the assessment-only concealment line. The drywall TV should still receive the normal wire concealment price when requested.",
@@ -75,18 +83,21 @@ export function buildAiQuotePrompt(message: string): string {
     "For standard non-fireplace wire concealment, if the customer clearly says the outlet is already close, nearby, directly below, or within 1–2 feet, keep the normal concealment pricing with no extra clarification.",
     "For standard non-fireplace wire concealment, if the customer clearly says the outlet is farther away or not nearby, keep the normal concealment pricing but add a flag that extra outlet work may need confirmation.",
     `If standard non-fireplace wire concealment is included and outlet distance is not clearly known, use this follow-up question exactly: "${"Is the existing outlet within 1–2 feet of where you want the TV mounted?"}"`,
-    "If the ZIP is unfamiliar or farther away, add a route-review flag; do not reject it automatically.",
+    "Never mention ZIP codes, distance, or travel in flags, summary, or followUp. The website shows travel separately.",
+    "Flags and followUp are read by the customer. Keep them short and in everyday words. Use at most 2 flags, unless a required photo or custom-quote flag above needs more. Never ask about something the customer already told you, such as a TV size they gave. Ask about each thing once: never repeat a flag in followUp.",
     "If a floodlight is included, make it a custom quote and add a flag about the exact device and existing outdoor wiring.",
     "If any camera system is included, make it a custom quote; wired DVR/NVR systems require especially careful scope review.",
     "Smart doorbells and other smart-home device installs are custom quotes until the exact device and scope are confirmed.",
     "Soundbar work is a custom quote. Full home-theater wiring is not a standard service.",
     "Streaming-device and cable-box setup may be offered, but price it as a custom quote until the exact scope is confirmed.",
-    `Fixed-price service: standard drywall TV mounting with customer-supplied compatible mount is $${pricingData.tvMounting.standard.price}.`,
+    `Fixed-price service: standard drywall TV mounting up to 85 inches with customer-supplied compatible mount is $${pricingData.tvMounting.standard.price}.`,
     `Fixed-price condition: fireplace placement starts at $${pricingData.tvMounting.fireplace.price} for the base fireplace mounting path before any separately confirmed extra scope (firm on drywall; a starting price on brick/stone, confirmed after photo review).`,
     `Fixed-price condition: brick/stone add-on is $${pricingData.tvMounting.nonDrywall.price}; high-rise/steel-stud working add-on is $${pricingData.tvMounting.highRise.price} when the job remains within normal scope.`,
     `Fixed-price service: outlet behind TV / clean-cord setup is $${pricingData.wireConcealment.standard.price}.`,
+    "Cords: basic cable cleanup is free with every mount. A cord cover or raceway on the wall is a custom quote: set cableCover true in the scope and leave wireConcealment false. Set wireConcealment true only when the customer wants cords hidden behind the TV or an outlet added.",
     `Fixed-price service: TV unmounting/removal only is $${pricingData.otherServices.tvUnmounting.price} per TV.`,
     `PPTV-supplied mount add-ons: fixed 32–55 $${pricingData.tvMounts.fixedSmall.price}, tilt 32–55 $${pricingData.tvMounts.tiltingSmall.price}, full motion 32–55 $${pricingData.tvMounts.fullMotionSmall.price}, fixed 56+ $${pricingData.tvMounts.fixedBig.price}, tilt 56+ $${pricingData.tvMounts.tiltingBig.price}, full motion 56+ $${pricingData.tvMounts.fullMotionBig.price}.`,
+    `TVs 86 inches and up need a heavy-duty mount, from $${pricingData.tvMounts.heavyDuty.price}, confirmed after the weight check. Pull-down mounts are a custom quote. Never use the smaller mount prices for a TV 86 inches or larger.`,
     `Customer request: ${message}`,
   ].join("\n");
 }
@@ -164,7 +175,7 @@ export async function verifyTurnstileToken(token: string, ipAddress: string) {
 }
 
 export async function requestAnthropicQuote(message: string) {
-  return requestAnthropicText("Return only valid JSON for a full structured quote.", buildAiQuotePrompt(message), 1400);
+  return requestAnthropicText("Return only valid JSON for a full structured quote.", buildAiQuotePrompt(message), 4_000);
 }
 
 function parseAiQuoteJson(content: string): Record<string, unknown> | null {
@@ -209,7 +220,7 @@ export function summarizeRequestedScope(parsed: Record<string, unknown>): Record
       const tv = asRecord(raw);
       return {
         size: tv.size === "32-55" ? "32-55" : "56+",
-        sizeChoice: tv.sizeChoice === "56-85" || tv.sizeChoice === "86+" || tv.sizeChoice === "unsure" ? tv.sizeChoice : undefined,
+        sizeChoice: isTvSizeChoice(tv.sizeChoice) ? tv.sizeChoice : undefined,
         exactInches:
           typeof tv.exactInches === "number" && Number.isFinite(tv.exactInches) && tv.exactInches >= 19 && tv.exactInches <= 120
             ? Math.trunc(tv.exactInches)
@@ -218,6 +229,7 @@ export function summarizeRequestedScope(parsed: Record<string, unknown>): Record
         location: tv.location === "fireplace" ? "fireplace" : "standard",
         hasMount: typeof tv.hasMount === "boolean" ? tv.hasMount : undefined,
         wireConcealment: tv.wireConcealment === true,
+        cableCover: tv.cableCover === true && tv.wireConcealment !== true,
         unmounting: tv.unmounting === true,
       };
     }),
@@ -269,6 +281,30 @@ export function reviewRequiredPayload(parsed: Record<string, unknown> | null, re
 }
 
 /**
+ * Removes AI notes that contradict or repeat what the customer already sees:
+ * travel notes (the page has its own travel box), size checks when every large
+ * TV has an exact size, and a wall check that the follow-up question also asks.
+ * Photo, fireplace, masonry and custom-quote notes are always kept.
+ */
+export function cleanAiFlags(flags: string[], followUp: string, tvs: Array<{ size: string; exactInches: number | null }>): string[] {
+  const keep = /photo|fireplace|brick|stone|masonry|custom|vesa|weight|model/i;
+  const sizesKnown = tvs.every((tv) => tv.size === "32-55" || tv.exactInches !== null);
+  const result: string[] = [];
+  for (const flag of flags) {
+    if (/\b(zip|travel|mileage|route)\b/i.test(flag)) continue;
+    if (!keep.test(flag)) {
+      if (sizesKnown && /\b(86|56\s*[-–]\s*85)\b/.test(flag)) {
+        if (/\bmounts?\b.*\b(compatible|fit)/i.test(flag)) result.push("Make sure each mount fits your TV's size.");
+        continue;
+      }
+      if (/\bdrywall\b/i.test(flag) && /\bdrywall\b/i.test(followUp)) continue;
+    }
+    result.push(flag);
+  }
+  return Array.from(new Set(result));
+}
+
+/**
  * Issue #35 S-10 — deterministic pricing convergence for the AI quote entry.
  *
  * The AI's job is scope extraction only (the same principle as JobOS intake:
@@ -302,7 +338,7 @@ export function applyDeterministicPricing(content: string): string {
       return {
         id: `ai-tv-${i + 1}`,
         size: tv.size === "32-55" ? "32-55" : "56+",
-        sizeChoice: tv.sizeChoice === "56-85" || tv.sizeChoice === "86+" || tv.sizeChoice === "unsure" ? tv.sizeChoice : null,
+        sizeChoice: isTvSizeChoice(tv.sizeChoice) ? tv.sizeChoice : null,
         exactInches,
         model: typeof tv.model === "string" ? tv.model.slice(0, 120) : null,
         wallType: tv.wallType === "brick" || tv.wallType === "highrise" ? tv.wallType : "drywall",
@@ -310,6 +346,7 @@ export function applyDeterministicPricing(content: string): string {
         hasMount: tv.hasMount !== false,
         mountType: tv.mountType === "fixed" || tv.mountType === "tilting" || tv.mountType === "fullMotion" ? tv.mountType : null,
         wireConcealment: tv.wireConcealment === true,
+        cableCover: tv.cableCover === true && tv.wireConcealment !== true,
         outletDistance: tv.outletDistance === "near" || tv.outletDistance === "far" ? tv.outletDistance : null,
         unmounting: tv.unmounting === true,
       };
@@ -352,9 +389,11 @@ export function applyDeterministicPricing(content: string): string {
     const quote = catalogPublicQuoteResult(validated.data);
     // The deterministic numbers are the only prices a customer sees: AI flags
     // or summary text carrying a "$" amount are dropped, never shown.
-    const aiFlags = Array.isArray(parsed.flags)
-      ? parsed.flags.filter((f): f is string => typeof f === "string" && !f.includes("$"))
-      : [];
+    const aiFlags = cleanAiFlags(
+      Array.isArray(parsed.flags) ? parsed.flags.filter((f): f is string => typeof f === "string" && !f.includes("$")) : [],
+      typeof parsed.followUp === "string" ? parsed.followUp : "",
+      tvs,
+    );
     const aiSummary = typeof parsed.summary === "string" && parsed.summary.trim() && !parsed.summary.includes("$") ? parsed.summary : null;
     const replacement = {
       groups: quote.groups,
@@ -372,6 +411,28 @@ export function applyDeterministicPricing(content: string): string {
   } catch {
     return reviewRequiredPayload(null, "Something went wrong pricing this request automatically, so a team member will review it and confirm your price.");
   }
+}
+
+/** The one place the AI model is set for quotes, job intake and photo reading. */
+export const ANTHROPIC_MODEL = "claude-sonnet-5-5";
+
+// These jobs only copy facts into a fixed format, so extra thinking would add
+// wait time and cost. Other models may reject these options, so they are sent
+// only with the model above.
+function modelOptions(model: string) {
+  return model === ANTHROPIC_MODEL ? { thinking: { type: "between_tools" }, output_config: { effort: "low" } } : {};
+}
+
+type AnthropicReply = { stop_reason?: string; content?: Array<{ type?: string; text?: string }> };
+
+/** A cut-off or declined answer must fail clearly, never become a partial quote. */
+function readReplyText(data: AnthropicReply, emptyMessage: string): string {
+  if (data.stop_reason === "max_tokens" || data.stop_reason === "refusal") {
+    throw new Error(`The AI answer was incomplete (${data.stop_reason}).`);
+  }
+  const text = data.content?.find((block) => block.type === "text")?.text;
+  if (!text) throw new Error(emptyMessage);
+  return text;
 }
 
 /** Generic single-turn text request used by the quote assistant and the Job OS scope intake. */
@@ -392,7 +453,8 @@ export async function requestAnthropicText(system: string, prompt: string, maxTo
       "x-api-key": apiKey,
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: ANTHROPIC_MODEL,
+      ...modelOptions(ANTHROPIC_MODEL),
       max_tokens: maxTokens,
       system,
       messages: [{ role: "user", content: prompt }],
@@ -403,17 +465,11 @@ export async function requestAnthropicText(system: string, prompt: string, maxTo
     throw new Error(`Anthropic request failed with status ${response.status}.`);
   }
 
-  const data = (await response.json()) as { content?: Array<{ type?: string; text?: string }> };
-  const content = data.content?.find((block) => block.type === "text")?.text;
-  if (!content) {
-    throw new Error("The AI quote service returned an empty response.");
-  }
-
-  return content;
+  return readReplyText((await response.json()) as AnthropicReply, "The AI quote service returned an empty response.");
 }
 
 /** Single-turn multimodal request (images + instructions). Used only for Job OS scope/receipt extraction. */
-export async function requestAnthropicVision(system: string, prompt: string, images: Array<{ id: string; jpeg: Buffer }>, maxTokens: number, model = process.env.ANTHROPIC_VISION_MODEL || "claude-sonnet-4-20250514") {
+export async function requestAnthropicVision(system: string, prompt: string, images: Array<{ id: string; jpeg: Buffer }>, maxTokens: number, model = process.env.ANTHROPIC_VISION_MODEL || ANTHROPIC_MODEL) {
   if (outboundSuppressed()) {
     throw new Error("AI requests are suppressed in this environment (staging test mode).");
   }
@@ -434,14 +490,11 @@ export async function requestAnthropicVision(system: string, prompt: string, ima
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": apiKey },
-      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: "user", content }] }),
+      body: JSON.stringify({ model, ...modelOptions(model), max_tokens: maxTokens, system, messages: [{ role: "user", content }] }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`Anthropic vision request failed with status ${response.status}.`);
-    const data = (await response.json()) as { content?: Array<{ type?: string; text?: string }> };
-    const text = data.content?.find((block) => block.type === "text")?.text;
-    if (!text) throw new Error("The AI vision service returned an empty response.");
-    return text;
+    return readReplyText((await response.json()) as AnthropicReply, "The AI vision service returned an empty response.");
   } finally {
     clearTimeout(timer);
   }

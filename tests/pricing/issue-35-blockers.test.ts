@@ -86,9 +86,9 @@ function publicReq(tvOverrides: Record<string, unknown>) {
 
 // ── Blocker 1: calculator-level size gate ────────────────────────────────────
 
-test("blocker-1: explicit 86+ choice with no inches is oversize — $0, review", () => {
+test("blocker-1: older 86+ answer shows the lowest large-TV price and still needs review", () => {
   const quote = calculateQuote(state([tv({ sizeChoice: "86+" })]));
-  assert.equal(quote.total, 0);
+  assert.equal(quote.total, 175);
   assert.equal(quote.requiresReview, true);
   assert.equal(tvSizeReview(tv({ sizeChoice: "86+" }))?.kind, "oversize");
 });
@@ -120,10 +120,10 @@ test("blocker-1: 85 inches with a 56-85 answer prices normally at $100, no revie
   assert.equal(quote.requiresReview, false);
 });
 
-test("blocker-1: 86 inches is oversize; 98 inches is oversize; both $0 + review", () => {
-  for (const inches of [86, 98]) {
+test("blocker-1: 86 and 98 inches are priced by size and still need review", () => {
+  for (const [inches, price] of [[86, 175], [98, 225]] as const) {
     const quote = calculateQuote(state([tv({ exactInches: inches })]));
-    assert.equal(quote.total, 0, `${inches}" total`);
+    assert.equal(quote.total, price, `${inches}" total`);
     assert.equal(quote.requiresReview, true, `${inches}" review`);
   }
 });
@@ -148,7 +148,7 @@ test("blocker-1: omitted size answer at the public API is unconfirmed — $0 + r
 
 test("blocker-1: explicit 86+ answer at the public API routes to review", () => {
   const catalog = catalogPublicQuote(publicReq({ sizeChoice: "86+" }));
-  assert.equal(catalog.totalCents, 0);
+  assert.equal(catalog.totalCents, 17_500);
   assert.equal(catalog.requiresReview, true);
 });
 
@@ -184,7 +184,7 @@ test("blocker-4: display state — firm, partial, and review-only are distinct",
   const firm = calculateQuote(state([tv({ sizeChoice: "56-85" })]));
   assert.equal(quoteDisplayState(firm), "firm");
 
-  const reviewOnly = calculateQuote(state([tv({ exactInches: 98 })]));
+  const reviewOnly = calculateQuote(state([tv({ sizeChoice: "unsure" })]));
   assert.equal(reviewOnly.total, 0);
   assert.equal(quoteDisplayState(reviewOnly), "review-only");
 

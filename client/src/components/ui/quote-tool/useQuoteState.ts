@@ -39,11 +39,14 @@ import { engineDisplayQuote, fetchPriceSource, requestEnginePrice, type PriceSou
 import {
   calculateQuote,
   createDefaultQuoteFormState,
+  isOversizeTv,
   type QuoteFormState,
 } from "@/lib/quote-calculator";
 import { getSeasonalTheme } from "@/lib/seasonal-theme";
 import { trackEvent } from "@/lib/analytics";
+import { clearDraft, decodeQuote, encodeQuote, loadDraft, saveDraft, type SavedQuote } from "@/lib/saved-quote";
 import { apiRequest } from "@/lib/queryClient";
+import { checkPromo, withPromoLine } from "@/lib/promo";
 import { getTravelContext, getTravelDayLabel } from "@/lib/travel-pricing";
 import type {
   MicrophonePermissionState,
@@ -94,6 +97,54 @@ export function useQuoteState() {
   const [activeTvId, setActiveTvId] = useState(
     () => createDefaultQuoteFormState().tvs[0]?.id ?? "",
   );
+
+  // ── Save and resume ───────────────────────────────────────────────────────
+  const [savedQuote, setSavedQuote] = useState<SavedQuote | null>(null);
+  const [resumeMessage, setResumeMessage] = useState("");
+  const firstForm = useRef(formState);
+  const firstStandalone = useRef(standaloneServices);
+
+  function openSavedQuote(saved: SavedQuote, message: string) {
+    setFormState(saved.form);
+    setStandaloneServices(saved.standalone);
+    setTvCountLabel(saved.form.tvs.length >= 5 ? "5+" : String(saved.form.tvs.length));
+    setActiveTvId(saved.form.tvs[0]?.id ?? "");
+    setMode("form");
+    setSavedQuote(null);
+    setResumeMessage(message);
+  }
+
+  useEffect(() => {
+    const openLink = () => {
+      const linked = decodeQuote(window.location.hash);
+      if (!linked) return false;
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      openSavedQuote(linked, "Your saved quote is open. The price shown is today's price.");
+      setStep("build");
+      return true;
+    };
+    if (!openLink() && !new URLSearchParams(window.location.search).get("product")) setSavedQuote(loadDraft());
+    window.addEventListener("hashchange", openLink);
+    return () => window.removeEventListener("hashchange", openLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Save on this phone as they go. Nothing is saved until they change something.
+  useEffect(() => {
+    if (mode !== "form" || (formState === firstForm.current && standaloneServices === firstStandalone.current)) return;
+    setSavedQuote(null);
+    saveDraft({ form: formState, standalone: standaloneServices });
+  }, [formState, standaloneServices]);
+
+  // ── Photos (kept in memory only) ──────────────────────────────────────────
+  const [photosFailed, setPhotosFailed] = useState(false);
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  function setPhoto(key: string, photo: string | null) {
+    setPhotos((current) => {
+      const { [key]: _old, ...rest } = current;
+      return photo ? { ...rest, [key]: photo } : rest;
+    });
+  }
 
   // ── Quote ─────────────────────────────────────────────────────────────────
   const [quote, setQuote] = useState<DisplayQuote | null>(null);
@@ -244,6 +295,23 @@ export function useQuoteState() {
       ? `Bundle Discount (${tvGroupCount} TVs)`
       : "Bundle Discount";
   }, [formState.moveProject.enabled, quote]);
+
+  // The promo is worked out from the base quote and never saved into it, so it can't be taken off twice.
+  const promo = useMemo(
+    () =>
+      quote
+        ? checkPromo({
+            code: promoCodeInput,
+            currentCode: seasonalTheme.promoCode,
+            currentDiscount: seasonalTheme.promoDiscount,
+            total: quote.total,
+            groups: quote.groups,
+            priceIsFinal: quoteDisplayState(quote) === "firm",
+          })
+        : null,
+    [promoCodeInput, quote, seasonalTheme],
+  );
+  const totalToPay = quote ? quote.total - (promo?.amount ?? 0) : 0;
 
   const describeOutletFollowUpNeeded = useMemo(
     () =>
@@ -468,13 +536,18 @@ export function useQuoteState() {
       return;
     }
     // Issue #35 size gate: a 56"+ TV needs an explicit size-range answer
-    // (56–85 / 86+ / not sure) or an exact size before a quote is built —
+    // (a size range / not sure) or an exact size before a quote is built —
     // otherwise a 98" TV could sail through at the standard price.
     const unansweredSize = formState.tvs.some(
       (tv) => tv.size === "56+" && tv.sizeChoice == null && typeof tv.exactInches !== "number",
     );
-    if (unansweredSize) {
-      setError("Please choose a size range for each large TV (56–85\", 86\" or larger, or Not sure) — TVs 86\" and larger are custom-quoted, so we need the range before pricing.");
+    if (unansweredSize) {      setError("Pick a size for each TV, or tap Not sure. The price depends on the size.");
+      return;
+    }
+    const needsModel = formState.tvs.findIndex((tv) => tv.size === "56+" && isOversizeTv(tv) && !tv.model?.trim() && !tv.modelUnknown && !photos[tv.id]);
+    if (needsModel !== -1) {
+      setActiveTvId(formState.tvs[needsModel]!.id);
+      setError(`TV ${needsModel + 1}: add the model number, add a photo of the sticker, or tap "I don't know my model number".`);
       return;
     }
     setError("");
@@ -515,10 +588,15 @@ export function useQuoteState() {
         mode: "voice",
         message: prompt,
       });
+      // No ZIP heard means travel is confirmed with the customer, not promised as included.
+      const spokenTravel = getTravelContext(extractZipFromDescription(prompt));
       setQuote(
-        normalizeQuoteForDisplayTotals(
-          normalizeAiQuote(extractJson<FullAiQuoteResponse>(raw)),
-        ),
+        normalizeQuoteForDisplayTotals({
+          ...normalizeAiQuote(extractJson<FullAiQuoteResponse>(raw)),
+          travelTier: spokenTravel.tier,
+          travelFee: spokenTravel.fee,
+          travelContext: spokenTravel,
+        }),
       );
       setQuoteSourceMode("voice");
       setDescribeOutletAnswer(null);
@@ -600,10 +678,10 @@ export function useQuoteState() {
     // record, so a later pricing change can never rewrite this quote.
     const quoteSnapshot = createWebsiteQuoteSnapshot({
       form: formState,
-      groups: nextQuote.groups,
+      groups: withPromoLine(nextQuote.groups, promo),
       subtotal: nextQuote.subtotal,
-      discount: nextQuote.discount,
-      total: nextQuote.total,
+      discount: nextQuote.discount + (promo?.amount ?? 0),
+      total: totalToPay,
       flags: nextQuote.flags,
       requiresReview: nextQuote.requiresReview ?? false,
       reviewReasons: nextQuote.reviewReasons ?? [],
@@ -613,9 +691,9 @@ export function useQuoteState() {
     });
     const payload: PendingQuoteStorage = {
       zipCode: /^\d{5}$/.test(formState.zipCode) ? formState.zipCode : undefined,
-      total: nextQuote.total,
+      total: totalToPay,
       summary: nextQuote.summary,
-      groups: nextQuote.groups,
+      groups: withPromoLine(nextQuote.groups, promo),
       flags: nextQuote.flags,
       followUp: nextQuote.followUp,
       promoCode: promoCodeInput.trim() || undefined,
@@ -713,26 +791,49 @@ export function useQuoteState() {
         intent === "send_quote"
           ? "Customer requested this quote be sent for follow-up."
           : "Customer requested follow-up before booking.";
+      // Says plainly whether the promo is in the total, so it is never taken off twice.
+      const promoNote = !promo
+        ? null
+        : promo.status === "applied"
+          ? `Promo ${promo.code}: $${promo.amount} is ALREADY taken off the total. Don't take it off again.`
+          : promo.status === "too_small"
+            ? `Promo ${promo.code}: NOT taken off. The job is under the ${promo.minimumTotal} dollar minimum.`
+            : `Promo ${promo.code}${promo.code === seasonalTheme.promoCode && seasonalTheme.promoDiscount ? ` (${seasonalTheme.promoDiscount})` : ""}: NOT taken off yet. Take it off once when you approve the price. Never below $100, or $200 with a fireplace TV.`;
       const contactSummary = [
         followUpPreference,
+        promoNote,
         quoteRequest.email.trim()
           ? `Email: ${quoteRequest.email.trim()}`
           : null,
+        // What the owner needs for the technical check.
+        ...(quoteSourceMode === "form"
+          ? formState.tvs
+              .map((tv, index) => {
+                const facts = [tv.exactInches ? `${tv.exactInches}"` : tv.sizeChoice ? `${tv.sizeChoice}"` : "", tv.model?.trim() ? `model ${tv.model.trim()}` : tv.modelUnknown ? "customer does not know the model" : "", photos[tv.id] ? "sticker photo attached" : ""].filter(Boolean);
+                return facts.length ? `TV ${index + 1}: ${facts.join(", ")}` : null;
+              })
+          : [quoteSourceMode === "text" && cleanedTextInput ? `Customer wrote: ${cleanedTextInput}` : voiceTranscript ? `Customer said: ${voiceTranscript}` : null]),
       ]
         .filter(Boolean)
         .join("\n");
-      await apiRequest("POST", "/api/quote-request", {
+      const response = await apiRequest("POST", "/api/quote-request", {
         name: quoteRequest.name.trim(),
         phone: quoteRequest.phone.trim(),
-        quoteTotal: quote.total,
-        quoteItems: flattenQuoteItems(quote.groups),
+        quoteTotal: totalToPay,
+        quoteItems: flattenQuoteItems(withPromoLine(quote.groups, promo)),
         quoteSummary: [quote.summary, contactSummary].filter(Boolean).join("\n\n"),
         zipCode: formState.zipCode || "N/A",
         // Issue #35 flag propagation: review state reaches the owner inquiry.
         requiresReview: quote.requiresReview ?? false,
         reviewReasons: quote.reviewReasons ?? [],
         flags: quote.flags,
+        photos: Object.entries(photos).slice(0, 4).map(([key, data]) => {
+          const index = formState.tvs.findIndex((tv) => tv.id === key);
+          return { label: index >= 0 ? `tv ${index + 1} model sticker` : "job photo", data };
+        }),
       });
+      const sent = (await response.json().catch(() => ({}))) as { photosFailed?: number };
+      setPhotosFailed(Boolean(sent.photosFailed));
       setQuoteRequestStatus("success");
       setStep("booking");
     } catch (submitError) {
@@ -741,6 +842,32 @@ export function useQuoteState() {
       setQuoteRequestError(
         "We couldn't send that quote just now. Please call or email us and we'll take it from there.",
       );
+    }
+  }
+
+  // ── Text and email, no form needed ────────────────────────────────────────
+  const quoteLink = typeof window === "undefined" || quoteSourceMode !== "form"
+    ? ""
+    : `${window.location.origin}/quote#q=${encodeQuote({ form: formState, standalone: standaloneServices })}`;
+  const quoteMessage = (() => {
+    if (!quote) return "";
+    const state = quoteDisplayState(quote);
+    const lines = withPromoLine(quote.groups, promo).map((group) => `${group.title}: ${group.items.map((item) => item.name).join(", ")}`);
+    const said = quoteSourceMode === "text" && cleanedTextInput ? `\nI wrote: ${cleanedTextInput.slice(0, 400)}` : "";
+    return `${state === "review-only" ? "Custom quote" : `Total: $${totalToPay}${state === "partial" ? " (needs your review)" : ""}`}\n${lines.join("\n")}${formState.zipCode ? `\nZIP ${formState.zipCode}` : ""}${said}${quoteLink ? `\n${quoteLink}` : ""}`;
+  })();
+  const digits = businessPhone.replace(/\D/g, "");
+  const textUsHref = `sms:${digits}?&body=${encodeURIComponent(`Hi! I'd like this TV quote.\n${quoteMessage}`)}`;
+  const emailUsHref = `mailto:${businessEmail}?subject=${encodeURIComponent("My TV quote")}&body=${encodeURIComponent(`Hi! I'd like this TV quote.\n${quoteMessage}`)}`;
+  const textMyselfHref = `sms:?&body=${encodeURIComponent(`My Picture Perfect TV Install quote\n${quoteLink}`)}`;
+  const [linkCopied, setLinkCopied] = useState(false);
+  async function copyQuoteLink() {
+    try {
+      await navigator.clipboard.writeText(quoteLink);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2500);
+    } catch {
+      setError("We couldn't copy the link. Your quote is still saved on this phone.");
     }
   }
 
@@ -781,6 +908,14 @@ export function useQuoteState() {
     setActiveTvId(nextState.tvs[0]?.id ?? "");
     setTvCountLabel("1");
     setMode("form");
+    setPhotos({});
+    setSavedQuote(null);
+    setResumeMessage("");
+    const nextStandalone = createDefaultStandaloneServices();
+    setStandaloneServices(nextStandalone);
+    firstForm.current = nextState;
+    firstStandalone.current = nextStandalone;
+    clearDraft();
     setPromoCodeInput(seasonalTheme.promoCode ?? "");
     setStep("build");
   }
@@ -922,6 +1057,12 @@ export function useQuoteState() {
     standaloneServices, setStandaloneServices,
     tvCountLabel, setTvCountLabel,
     activeTvId, setActiveTvId,
+    // save, photos, share
+    savedQuote, resumeMessage,
+    resumeSaved: () => savedQuote && openSavedQuote(savedQuote, "Picked up where you left off. The price shown is today's price."),
+    dropSaved: () => { clearDraft(); setSavedQuote(null); },
+    photos, setPhoto, photosFailed,
+    quoteLink, textUsHref, emailUsHref, textMyselfHref, copyQuoteLink, linkCopied,
     // quote
     quote, setQuote,
     error, setError,
@@ -938,6 +1079,7 @@ export function useQuoteState() {
     zipError, setZipError,
     // promo
     promoCodeInput, setPromoCodeInput,
+    promo, totalToPay,
     // contact
     quoteRequest, setQuoteRequest,
     quoteRequestError, quoteRequestStatus,

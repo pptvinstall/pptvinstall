@@ -641,10 +641,11 @@ export class JobOsService {
     }
     const pricing: PricingResult = composition?.pricing ?? priceScope(scope, context, cfg);
 
-    // Owner rule S-4: a TV 86"+ is always a custom quote / review, in every mode.
-    // Issue #35 size gate: an explicit "86+" range answer is oversize even
+    // Owner rule (Dec 17, 2026): a TV over 85" uses the size price list in every mode,
+    // and always needs a model and mount check before booking.
+    // Issue #35 size gate: an explicit range answer above 56-85 is oversize even
     // without inches, and an unconfirmed size ("unsure") routes to review too.
-    const hasOversizeTv = scope.tvs.some((t) => (typeof t.inches === "number" && t.inches >= 86) || t.sizeChoice === "86+");
+    const hasOversizeTv = scope.tvs.some((t) => (typeof t.inches === "number" && t.inches >= 86) || (t.sizeChoice !== undefined && t.sizeChoice !== "56-85" && t.sizeChoice !== "unsure"));
     const hasUnconfirmedSizeTv = scope.tvs.some((t) => t.sizeChoice === "unsure");
     let response: PublicPriceResponse;
     if (cfg.pricingMode !== "dynamic") {
@@ -656,20 +657,14 @@ export class JobOsService {
         ...(catalog.requiresReview ? { requiresReview: true, reviewReasons: catalog.reviewReasons } : {}),
       };
     } else if (hasOversizeTv) {
-      response = {
-        source: "engine",
-        totalCents: null,
-        status: "review",
-        lines: [],
-        notes: ["TVs 86 inches and larger are custom-quoted after we confirm the exact model, weight, VESA pattern, and mount compatibility."],
-      };
+      response = { source: "catalog", totalCents: catalog.totalCents, requiresReview: true, reviewReasons: catalog.reviewReasons };
     } else if (hasUnconfirmedSizeTv) {
       response = {
         source: "engine",
         totalCents: null,
         status: "review",
         lines: [],
-        notes: ["We need to confirm the exact size of each large TV before we can confirm a price — TVs 86 inches and larger are custom-quoted."],
+        notes: ["We need the size of each large TV before we can confirm a price, because the price depends on the size."],
       };
     } else if (!composition || pricing.empty) {
       response = {

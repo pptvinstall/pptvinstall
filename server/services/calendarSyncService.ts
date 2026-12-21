@@ -18,12 +18,13 @@
  *   service-account credentials are configured. Disabled means zero network
  *   calls. Credential material is never logged or put in error messages.
  */
+import { needsSecondInstaller, savedBlockMinutes } from "@shared/schedule";
+import { signedDollars } from "@shared/signed-dollars";
 import { google } from "googleapis";
 import { JWT } from "google-auth-library";
 import { atlantaSlotInstant } from "@shared/atlantaTime";
 
 export const CALENDAR_TIME_ZONE = "America/New_York";
-export const APPOINTMENT_DURATION_MS = 2 * 60 * 60 * 1000;
 
 export type CalendarSyncStatus =
   | "pending"
@@ -218,15 +219,16 @@ export function buildCalendarEventPayload(
   booking: CalendarBooking,
 ): CalendarEventPayload {
   const start = atlantaSlotInstant(booking.preferredDate, booking.appointmentTime);
-  const end = new Date(start.getTime() + APPOINTMENT_DURATION_MS);
+  const end = new Date(start.getTime() + savedBlockMinutes(booking.pricingBreakdown) * 60_000);
   const items = parseLineItems(booking);
   const total = Number(booking.pricingTotal || 0);
 
   const descriptionLines: string[] = ["Services:"];
   for (const item of items) {
-    descriptionLines.push(`- ${item.name}: $${Math.abs(item.total)}`);
+    descriptionLines.push(`- ${item.name}: ${signedDollars(item.total)}`);
   }
   if (total) descriptionLines.push(`Estimated total: $${Math.abs(total)}`);
+  if (needsSecondInstaller(booking.pricingBreakdown)) descriptionLines.push("Needs a second installer.");
   if (booking.phone) descriptionLines.push(`Phone: ${booking.phone}`);
   const instructions =
     booking.specialInstructions?.trim() || booking.notes?.trim();

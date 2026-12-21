@@ -3,6 +3,8 @@ import { motion } from "framer-motion";
 import { Check, Flame, Settings, Shield, Star, Tv, Video, Wrench, XCircle, Zap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import TvPriceTable from "@/components/pricing/TvPriceTable";
+import { pricingData } from "@/data/pricing-data";
 import { servicePages } from "@/data/service-pages";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -10,21 +12,21 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription }
 const tvServices = [
   {
     title: "Basic Mounting",
-    price: "$100",
+    price: `From $${pricingData.tvMounting.standard.price}`,
     description: "Customer provides the TV and mount.",
     features: ["Level, secure installation", "TV size and wall conditions reviewed for safe mounting", "Basic cable cleanup"],
     mostPopular: true,
   },
   {
     title: "Hardware Bundle",
-    price: "$130+",
+    price: `From $${pricingData.tvMounting.standard.price + pricingData.tvMounts.fixedSmall.price}`,
     description: "We provide the mount and install it.",
     features: ["PPTV-supplied mount available", "Fixed, tilt, or full motion options", "Mount add-on varies by TV size and style"],
     mostPopular: false,
   },
   {
     title: "Fireplace Mounting",
-    price: "$200+",
+    price: `From $${pricingData.tvMounting.fireplace.price}`,
     description: "Specialized over-fireplace setups.",
     features: ["Drywall or masonry", "Placement and wall conditions reviewed", "Fireplace wire concealment requires assessment"],
     mostPopular: false,
@@ -55,7 +57,7 @@ const smartHomeServices = [
 const troubleshootingServices = [
   {
     title: "AV Troubleshooting",
-    price: "Custom quote",
+    price: "From $100",
     description: "Remote issues, input problems, sound not working, TV won't connect. We diagnose and fix your existing setup.",
     icon: Wrench,
     features: [
@@ -81,7 +83,7 @@ const troubleshootingServices = [
   },
   {
     title: "TV Removal / Unmounting",
-    price: "$50 per TV",
+    price: "$50 per TV ($100 visit minimum)",
     description: "Moving or redecorating? We'll safely remove your wall-mounted TV and prep the space for storage or a future install.",
     icon: XCircle,
     features: [
@@ -149,6 +151,7 @@ export default function Services() {
             <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
             Available evenings &amp; weekends — same-day may be possible when a slot is open
           </div>
+          <div className="mb-8"><TvPriceTable /></div>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {tvServices.map((service) => (
               <Card key={service.title} className={`border-l-4 border-slate-200 shadow-sm card-elevated flex flex-col ${service.mostPopular ? "border-l-blue-600 ring-2 ring-blue-100" : "border-l-blue-500"}`}>

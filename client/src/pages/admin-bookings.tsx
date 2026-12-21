@@ -1,3 +1,4 @@
+import { blockLabel, needsSecondInstaller, savedBlockMinutes } from "@shared/schedule";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -422,7 +423,8 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                        </div>
                        <div className="text-sm text-slate-500 flex flex-wrap gap-4">
                          <span className="flex items-center gap-1"><CalendarIcon className="h-4 w-4 text-blue-500"/> {booking.preferredDate}</span>
-                         <span className="flex items-center gap-1"><Clock className="h-4 w-4 text-blue-500"/> {booking.appointmentTime}</span>
+                         <span className="flex items-center gap-1"><Clock className="h-4 w-4 text-blue-500"/> {booking.appointmentTime} ({blockLabel(savedBlockMinutes(booking.pricingBreakdown))} saved)</span>
+                         {needsSecondInstaller(booking.pricingBreakdown) ? <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100">Needs 2 people</Badge> : null}
                        </div>
                        <div className="text-xs text-slate-500 font-medium">
                          {booking.serviceType} • {booking.streetAddress}, {booking.city}

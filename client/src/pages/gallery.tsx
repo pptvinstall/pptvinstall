@@ -22,7 +22,7 @@ const myWorkVideos = [
 // Homepage "Our Work" uses a different set of 8 photos; services.tsx uses 2 others.
 const galleryPhotos = [
   { src: "/images/my-work/0114f3f2b8712cf1c47bcd107a54d2dac2d8f842b1.jpg", alt: "Tight-space TV mount in hallway with smart thermostat and clean drywall installation" },
-  { src: "/images/my-work/0118e78888c72c849a9c8660a8b7df74af8d1cbbd4.jpg", alt: "TV mounted above a fireplace in a formal room with classic dark wood wainscot paneling" },
+  { src: "/images/my-work/0118e78888c72c849a9c8660a8b7df74af8d1cbbd4.jpg", alt: "TV mounted on the wall above dark wood wainscot paneling in a dining room" },
   { src: "/images/my-work/012c6de9f469e9284c70d5f1e53da3ae028beef697.jpg", alt: "Samsung smart TV mounted on clean white drywall with device setup complete" },
   { src: "/images/my-work/01cec680c2043765652aa72010b029f1ddb8ec0bfd.jpg", alt: "Large TV mounted in a commercial event space with hardwood floors" },
   { src: "/images/my-work/01e2b6c32c7332df6f62634cb8efd67b2a39a385b7.jpg", alt: "Oversized TV freshly mounted in a living room with Amazon Fire TV set up and ready to go" },

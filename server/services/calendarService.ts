@@ -24,9 +24,11 @@ export function generateICS(booking: {
   zip: string;
   summary: string;
   total: number;
+  /** How long the job is booked for. */
+  minutes?: number;
 }) {
   const start = parseBookingDateTime(booking.date, booking.time);
-  const end = addHours(start, 2);
+  const end = addHours(start, (booking.minutes ?? 120) / 60);
 
   return [
     "BEGIN:VCALENDAR",

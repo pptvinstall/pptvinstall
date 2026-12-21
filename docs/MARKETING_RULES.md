@@ -5,9 +5,11 @@ This file is the canonical source for customer-facing claims used by the website
 ## Safe claims
 
 - Picture Perfect TV Install provides professional TV mounting and related installation services.
-- Standard TV mounting starts at $100 when the customer supplies the mount, unless the active pricing engine says otherwise.
+- TV mounting prices by size come from `client/src/data/tv-prices.ts` (owner-approved Dec 17, 2026). Standard mounting starts at $100 when the customer supplies the mount. TVs 86" and up need a model, weight and mount check before booking.
+- Payments: cash, Zelle and Apple Pay. Other ways can be arranged one by one. Do not advertise online checkout unless it is switched on.
+- Service visits start at $100. A $75 minimum for simple nearby jobs needs the owner's approval each time.
 - Based in Metro Atlanta and available for longer-distance jobs.
-- Distance is not an automatic service-area rejection. For farther jobs, travel is priced from the route using estimated fuel/travel cost and confirmed before final booking.
+- Distance is not an automatic service-area rejection. No travel fee in the usual area. For farther jobs, the owner approves any travel cost and the customer is told before booking.
 - Weekday appointment availability starts after 5:30 PM.
 - Weekend appointment availability is generally 11:00 AM to 7:00 PM.
 - 250+ customers is an approved proof point.
@@ -17,7 +19,7 @@ This file is the canonical source for customer-facing claims used by the website
 
 - Do not say "licensed," "licensed & insured," or "insured." Insurance is not currently confirmed for marketing use, and this type of work does not require a general licensing claim.
 - Do not promise same-day service. Same-day work may happen when the schedule allows, but it is not guaranteed.
-- Do not claim 24/7 availability, "call anytime," emergency service, or business hours that conflict with the active booking schedule.
+- Do not promise a response time such as "within 1 hour". Do not claim 24/7 availability, "call anytime," emergency service, or business hours that conflict with the active booking schedule.
 - Do not claim a fixed mileage radius or reject a customer solely because they are outside Metro Atlanta.
 - Do not claim 1,000+ customers, 500+ TVs, 100% satisfaction, a warranty length, referral discounts, or other numeric proof unless the current production data or owner policy specifically supports it.
 - Do not claim that every smart-home, electrical, outdoor, commercial, ceiling-fan, or specialty request is automatically supported. Scope must match current operating rules.
@@ -27,7 +29,7 @@ This file is the canonical source for customer-facing claims used by the website
 
 Preferred wording:
 
-> Based in Metro Atlanta, but we travel for the right job. Local travel is included where applicable; farther jobs include a route-based fuel/travel amount that is confirmed before booking.
+> There's no travel fee in our usual Metro Atlanta area. For farther jobs, we tell you about any travel cost before you book.
 
 Avoid wording such as "outside our service area," "out of range," or "maximum 50-mile radius" unless the owner later reinstates a hard limit.
 

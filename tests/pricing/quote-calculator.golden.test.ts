@@ -95,19 +95,19 @@ test("golden: two basic TVs remain $200 with no automatic bundle discount", () =
   assert.equal(quote.total, 200);
 });
 
-test("golden: a known non-local ZIP adds estimated fuel only", () => {
-  // 30337 is Tier 1 from both weekday and weekend origins, so this stays clock-independent.
-  const quote = calculateQuote(state([tv()], "30337"));
-  assert.equal(quote.travelFee, 6);
-  // The calculator keeps base work separate; the quote UI normalization adds travel to the displayed total.
-  assert.equal(quote.total, 100);
-  assert.ok(quote.travelContext.feeLabel.toLowerCase().includes("fuel"));
+test("golden: known Metro Atlanta ZIPs never add a travel fee, on any day", () => {
+  // Home base, nearby, and the far edge of the usual area.
+  for (const zip of ["30034", "30337", "30004", "30263"]) {
+    const quote = calculateQuote(state([tv()], zip));
+    assert.equal(quote.travelFee, 0, zip);
+    assert.equal(quote.total, 100, zip);
+  }
 });
 
 test("golden: unknown ZIP stays serviceable pending exact route miles", () => {
   const quote = calculateQuote(state([tv()], "99999"));
   assert.equal(quote.total, 100);
   assert.equal(quote.travelTier, "out_of_range");
-  assert.ok(quote.flags.some((flag) => flag.toLowerCase().includes("route")));
+  assert.ok(quote.flags.some((flag) => flag.toLowerCase().includes("travel cost")));
   assert.ok(quote.travelContext.feeLabel.toLowerCase().includes("travel"));
 });

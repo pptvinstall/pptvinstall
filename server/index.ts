@@ -1,3 +1,4 @@
+import { installBrowserSecurityHeaders } from "./securityHeaders";
 import "./env";
 import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
@@ -15,12 +16,25 @@ import { createNotFoundRecorder } from "./notFoundDiagnostics";
 assertSafeBoot();
 
 const app = express();
+installBrowserSecurityHeaders(app);
 
 // Render terminates HTTPS and forwards traffic through a single proxy hop.
 // Trust exactly that hop so req.ip and express-rate-limit see the real client IP.
 app.set("trust proxy", 1);
 
 app.use(compression());
+// Quote requests can carry a few shrunk photos. Every other route keeps the small limit.
+// The limiter runs first, so nobody can keep sending large requests.
+const quoteRequestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({ message: "Too many quote requests from this device. Please call or text 404-702-4748." });
+  },
+});
+app.post("/api/quote-request", quoteRequestLimiter, express.json({ limit: "4mb" }));
 app.use(express.json({
   limit: "256kb",
   verify: (req, _res, buf) => {
