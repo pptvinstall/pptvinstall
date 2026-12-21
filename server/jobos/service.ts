@@ -58,6 +58,8 @@ import {
 import { hashObject } from "@shared/pricing/hash";
 import { addDays, assertDocumentSafe, buildEstimateDocument, buildInvoiceDocument, buildReceiptDocument, localDate, type CustomerDocument } from "@shared/jobos/documents";
 import { buildOwnerMoneySummary, type OwnerMoneySummary } from "@shared/jobos/ownerSummary";
+import { atlantaDateKey } from "@shared/atlantaTime";
+import { buildDayItems, dayJobSchema, dayMeta, dayTargetSchema, instantFor, settleSchema, withDayMeta, type DayBooking, type DayTarget } from "@shared/jobos/ownerDay";
 import { MEDIA_HINTS, type JobContact, type InvoiceRecord, type JobRecord, type MediaRecord, type QuoteRecord, type QuoteVersionRecord, type ShadowSampleRecord, type ShadowSampleSummary, type StoredConfig } from "@shared/jobos/types";
 import { buildUnifiedProposal, combineIntakeText, proposalToScope, reviewDecisionsSchema, type ImageAnalysisResult, type ImageObservation, type UnifiedProposal } from "@shared/jobos/unifiedIntake";
 import type { AiScopeIntake } from "@shared/jobos/intake";
@@ -150,6 +152,7 @@ function assertDynamicConfirmed(fromMode: string, toMode: string, confirm: strin
 export class JobOsService {
   private configCache: { at: number; value: StoredConfig } | null = null;
   private analyzing = new Set<string>();
+  private settling = new Set<string>();
 
   constructor(
     private readonly store: JobOsStore,
@@ -275,7 +278,9 @@ export class JobOsService {
     if (["invoiced", "paid", "cancelled"].includes(job.status)) throw new ConflictError(`Job is ${job.status}; scope is locked`, "JOB_LOCKED");
     const scope = parseJobScope(scopeInput);
     const context = parseJobContext(contextInput ?? job.context);
-    const next = await this.store.updateJob(jobId, { scope, context, status: job.status === "lead" ? "scoped" : job.status });
+    // Owner day notes are not pricing input, so a scope edit must not drop them.
+    const day = dayMeta(job);
+    const next = await this.store.updateJob(jobId, { scope, context: Object.keys(day).length ? withDayMeta(context, day) : context, status: job.status === "lead" ? "scoped" : job.status });
     await this.syncScopeItems(jobId, scope);
     return next;
   }
@@ -506,6 +511,98 @@ export class JobOsService {
   async ownerMoneySummary(): Promise<OwnerMoneySummary> {
     const [jobs, invoices, payments] = await Promise.all([this.store.listJobs({ limit: 100_000 }), this.store.listAllInvoices(), this.store.listAllPayments()]);
     return buildOwnerMoneySummary({ jobs, invoices, payments, now: this.now() });
+  }
+
+  // ---------------------------------------------------------------- my day
+  /** Website bookings plus jobs added by hand, with recorded money. */
+  async dayItems(bookings: DayBooking[]) {
+    const [jobs, invoices] = await Promise.all([this.store.listJobs({ limit: 100_000 }), this.store.listAllInvoices()]);
+    return buildDayItems({ bookings, jobs, invoices });
+  }
+
+  /** Add or change a job the owner took by text, DM or phone. Never contacts the customer. */
+  async saveDayJob(input: unknown, jobId?: string): Promise<JobRecord> {
+    const d = dayJobSchema.parse(input);
+    const contact: JobContact = { name: d.name, ...(d.phone ? { phone: d.phone } : {}), ...(d.street ? { street: d.street } : {}), ...(d.city ? { city: d.city } : {}), state: "GA", ...(d.zip ? { zip: d.zip } : {}) };
+    const scheduledFor = instantFor(d.date, d.time).toISOString();
+    if (jobId) {
+      const job = await this.requireJob(jobId);
+      if (job.bookingId) throw new ConflictError("Change this one from Bookings.", "BOOKING_JOB");
+      if (job.status === "cancelled") throw new ConflictError("This job was removed.", "JOB_LOCKED");
+      const current = dayMeta(job).agreedCents ?? null;
+      const billed = (await this.store.listInvoicesForJob(jobId)).some((i) => i.status !== "void");
+      if (billed && (d.priceCents ?? null) !== current) throw new ConflictError("This job already has money recorded, so its price is locked.", "PRICE_LOCKED");
+      return this.store.updateJob(jobId, { title: d.what, customerLabel: d.name, zip: d.zip ?? null, scheduledFor, contact, notes: d.notes || null, context: withDayMeta(job.context, { agreedCents: d.priceCents ?? undefined }) });
+    }
+    const job = await this.createJob({ title: d.what, customerLabel: d.name, zip: d.zip ?? null, scheduledFor, notes: d.notes || null, source: "manual" });
+    return this.store.updateJob(job.id, { status: "scheduled", contact, context: withDayMeta(job.context, { agreedCents: d.priceCents ?? undefined }) });
+  }
+
+  /** Takes a hand-added job off the list. Kept in history; refused once money is recorded. */
+  async removeDayJob(jobId: string): Promise<JobRecord> {
+    const job = await this.requireJob(jobId);
+    if (job.bookingId) throw new ConflictError("Cancel this one from Bookings.", "BOOKING_JOB");
+    if ((await this.store.listInvoicesForJob(jobId)).some((i) => i.status !== "void")) throw new ConflictError("This job has money recorded, so it can't be removed.", "HAS_MONEY");
+    return this.store.updateJob(jobId, { status: "cancelled" });
+  }
+
+  private async jobForTarget(target: DayTarget): Promise<JobRecord> {
+    if ("jobId" in target) return this.requireJob(target.jobId);
+    const linked = (await this.store.listJobs({ limit: 100_000 })).filter((j) => j.bookingId === target.bookingId && j.status !== "cancelled" && j.source !== "synthetic");
+    if (linked.length) {
+      for (const job of linked) if ((await this.store.listInvoicesForJob(job.id)).some((i) => i.status !== "void")) return job;
+      return linked[0];
+    }
+    return this.createJob({ title: `Booking #${target.bookingId}`, bookingId: target.bookingId, source: "booking" });
+  }
+
+  /**
+   * "Did you get paid?" Records one invoice for the finished job and, if money came in, the payment.
+   * Records what the owner says; it does not check Zelle, Apple Pay or a bank, and sends nothing.
+   * Safe to retry: an invoice left open by a failed attempt is reused, and a paid job is refused.
+   */
+  async settleDayJob(input: unknown) {
+    const { target, totalCents, payment } = settleSchema.parse(input);
+    const lock = "jobId" in target ? target.jobId : `b${target.bookingId}`;
+    if (this.settling.has(lock)) throw new ConflictError("Still saving. Give it a second.", "SETTLE_BUSY");
+    this.settling.add(lock);
+    try {
+      if (payment && payment.amountCents > totalCents) throw new ConflictError("They paid more than the price. Put the extra under Tip, or raise the price.", "OVERPAYMENT");
+      if (payment?.receivedOn && payment.receivedOn > atlantaDateKey(this.now())) throw new ConflictError("The day they paid can't be in the future.", "FUTURE_PAYMENT");
+      const job = await this.jobForTarget(target);
+      if (job.status === "cancelled") throw new ConflictError("This job was removed.", "JOB_LOCKED");
+      const live = (await this.store.listInvoicesForJob(job.id)).filter((i) => i.status !== "void");
+      if (live.length > 1) throw new ConflictError("This job has more than one invoice. Record the payment from Jobs.", "MANY_INVOICES");
+      let invoice = live[0];
+      if (invoice?.status === "paid") throw new ConflictError("This job is already marked paid.", "INVOICE_PAID");
+      if (invoice && invoice.totalCents !== totalCents) {
+        if (invoice.paidCents > 0) throw new ConflictError("Some of this was already paid, so the price is locked. Record the rest, or fix it in Jobs.", "PRICE_LOCKED");
+        await this.store.voidInvoice(invoice.id, this.now().toISOString());
+        invoice = undefined as unknown as InvoiceRecord;
+      }
+      if (!invoice) {
+        if ((await this.getActiveConfig()).config.business.tax.enabled) throw new ConflictError("Sales tax is turned on. Make this invoice in Jobs so the tax is right.", "TAX_ON");
+        invoice = await this.createInvoice(job.id, { lines: [{ description: job.bookingId ? "TV mounting and installation" : job.title, qty: 1, unitCents: totalCents }] });
+      }
+      if (invoice.status === "draft") invoice = await this.sendInvoice(invoice.id);
+      const now = this.now().toISOString();
+      await this.store.updateJob(job.id, { context: withDayMeta((await this.requireJob(job.id)).context, { agreedCents: totalCents, doneAt: dayMeta(job).doneAt ?? now }) });
+      if (payment) {
+        const { receivedOn, ...money } = payment;
+        const result = await this.recordPayment(invoice.id, { ...money, ...(receivedOn && receivedOn < atlantaDateKey(this.now()) ? { receivedAt: instantFor(receivedOn, "12:00").toISOString() } : {}) });
+        return { jobId: job.id, invoiceId: invoice.id, paidCents: result.invoice.paidCents, balanceCents: result.balanceCents };
+      }
+      return { jobId: job.id, invoiceId: invoice.id, paidCents: invoice.paidCents, balanceCents: invoice.totalCents - invoice.paidCents };
+    } finally {
+      this.settling.delete(lock);
+    }
+  }
+
+  /** Remembers that the owner opened the review text, so nobody gets asked twice by accident. */
+  async markReviewAsked(input: unknown) {
+    const job = await this.jobForTarget(dayTargetSchema.parse(input));
+    await this.store.updateJob(job.id, { context: withDayMeta(job.context, { reviewAskedAt: this.now().toISOString() }) });
+    return { ok: true };
   }
 
   // ---------------------------------------------------------------- intelligence

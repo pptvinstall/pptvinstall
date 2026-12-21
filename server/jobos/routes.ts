@@ -1,3 +1,4 @@
+import type { DayBooking } from "@shared/jobos/ownerDay";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { MEDIA_HINTS } from "@shared/jobos/types";
 import { MAX_UPLOAD_BYTES, MediaValidationError } from "./media/images";
@@ -47,8 +48,10 @@ export function jobOsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
 export interface JobOsRouteDeps {
   service: JobOsService;
   getClientIp: (req: Request) => string;
-  lookupBooking?: (id: number) => Promise<{ id: number; name?: string; zipCode?: string; serviceType?: string } | undefined>;
+  lookupBooking?: (id: number) => Promise<{ id: number; name?: string; zipCode?: string; serviceType?: string; status?: string } | undefined>;
   aiEnabled: () => boolean;
+  /** Website bookings for the owner's day list. */
+  listBookings?: () => Promise<DayBooking[]>;
 }
 
 export function registerJobOsRoutes(app: Express, deps: JobOsRouteDeps) {
@@ -137,6 +140,26 @@ export function registerJobOsRoutes(app: Express, deps: JobOsRouteDeps) {
   app.post(`${A}/invoices/:id/payments`, wrap(async (req, res) => res.status(201).json(await service.recordPayment(idParam(req), req.body))));
   // Owner money view (read-only): recorded payments, open invoices and booking ↔ invoice links for receipts.
   app.get(`${A}/owner-summary`, wrap(async (_req, res) => res.set("Cache-Control", "no-store").json(await service.ownerMoneySummary())));
+  // Owner "My Day": website bookings and hand-added jobs in one list. Nothing here messages a customer.
+  app.get(`${A}/day`, wrap(async (_req, res) => res.set("Cache-Control", "no-store").json({ items: await service.dayItems(deps.listBookings ? await deps.listBookings() : []) })));
+  app.post(`${A}/day/jobs`, wrap(async (req, res) => res.status(201).json({ id: (await service.saveDayJob(req.body)).id })));
+  app.patch(`${A}/day/jobs/:id`, wrap(async (req, res) => res.json({ id: (await service.saveDayJob(req.body, idParam(req))).id })));
+  app.post(`${A}/day/jobs/:id/remove`, wrap(async (req, res) => res.json({ id: (await service.removeDayJob(idParam(req))).id })));
+  const requireBooking = async (target: unknown) => {
+    const id = (target as { bookingId?: unknown } | undefined)?.bookingId;
+    if (id === undefined) return;
+    const booking = Number.isInteger(id) && deps.lookupBooking ? await deps.lookupBooking(id as number) : undefined;
+    if (!booking) throw new NotFoundError("Booking");
+    if (booking.status === "cancelled") throw new ConflictError("This booking was cancelled.", "BOOKING_CANCELLED");
+  };
+  app.post(`${A}/day/settle`, wrap(async (req, res) => {
+    await requireBooking(req.body?.target);
+    res.json(await service.settleDayJob(req.body));
+  }));
+  app.post(`${A}/day/review-asked`, wrap(async (req, res) => {
+    await requireBooking(req.body);
+    res.json(await service.markReviewAsked(req.body));
+  }));
   app.post(`${A}/invoices/:id/payment-link`, wrap(async (req, res) => res.status(201).json(await service.createHostedPaymentLink(idParam(req)))));
 
   // ---- work templates and taxonomy (owner config; new item types need no code or migration)

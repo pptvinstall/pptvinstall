@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { Phone, MapPin, XCircle, Navigation, Receipt, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
+import { setAdminToken as setOwnerToken } from "@/lib/adminApi";
 import { OwnerMoneyPanel, type SummaryState } from "@/components/owner/OwnerMoneyPanel";
 import { receiptActionFor, type BookingInvoiceRef, type OwnerMoneySummary } from "@shared/jobos/ownerSummary";
 import { money } from "@/lib/adminApi";
@@ -140,6 +142,9 @@ export default function Dashboard() {
       </div>
 
       <div className="max-w-2xl mx-auto px-4 pt-6 space-y-4">
+        <Link href="/admin/today" onClick={() => setOwnerToken(adminToken)} className="flex min-h-12 items-center justify-center rounded-xl bg-blue-600 px-4 text-base font-bold text-white hover:bg-blue-700">
+          My Day: jobs, directions, get paid
+        </Link>
         <OwnerMoneyPanel summary={summary} bookings={bookings} bookingsLoading={loading} onRetry={loadSummary} />
 
         <h2 className="text-lg font-bold text-slate-900 pt-2">Bookings</h2>
