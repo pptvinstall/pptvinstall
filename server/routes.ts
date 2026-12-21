@@ -1,3 +1,4 @@
+import { validPhotoReviewRequest } from "@shared/photo-review-request";
 import { quotePhotos } from "./services/quotePhotos";
 import { blockedStarts, LEGACY_BLOCK_MINUTES, needsSecondInstaller, savedBlockMinutes, stampSchedule, startFits, startsForDate } from "@shared/schedule";
 import { bookingNeedsReview, promoAppliedTwice } from "@shared/booking-review";
@@ -540,16 +541,8 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
 
   app.post("/api/quote-request", async (req, res) => {
     const {
-      name,
-      phone,
-      quoteTotal,
-      quoteItems,
-      quoteSummary,
-      zipCode,
-      requiresReview,
-      reviewReasons,
-      flags,
-      photos,
+      name, phone, quoteTotal, quoteItems, quoteSummary, zipCode,
+      requiresReview, reviewReasons, flags, photos, requestKind,
     } = req.body as {
       name?: string;
       phone?: string;
@@ -561,73 +554,56 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       reviewReasons?: string[];
       flags?: string[];
       photos?: unknown;
+      requestKind?: string;
     };
 
-    if (!name || !phone || quoteTotal === undefined || !Array.isArray(quoteItems)) {
+    const photoFirst = requestKind === "photo_review";
+    const hasPhotos = Array.isArray(photos) && photos.length > 0;
+    if (!name || !phone || (!photoFirst && (quoteTotal === undefined || !Array.isArray(quoteItems)))) {
       return res.status(400).json({ success: false, error: "Missing quote request fields" });
     }
+    if (photoFirst && !validPhotoReviewRequest(req.body)) {
+      return res.status(400).json({ success: false, error: "Add your name, phone, ZIP, installation details and at least one photo." });
+    }
 
-    const itemsList = quoteItems
+    const itemsList = (photoFirst ? [] : quoteItems ?? [])
       .map((item) => `  • ${item.name ?? "Service"}: ${signedDollars(Number(item.price ?? 0) * Number(item.qty ?? 1))}`)
       .join("\n");
 
-    // Issue #35 flag propagation: review state is explicit in the owner
-    // inquiry — a partial or review-only total is never presented as final.
-    const reviewBlock = requiresReview
-      ? `\nREVIEW REQUIRED before a final price:\n${(reviewReasons ?? []).map((r) => `  • ${r}`).join("\n")}\nTotal below is the PRICED PORTION ONLY.\n`
+    // Attachments always require owner review, even when a catalog estimate is available.
+    const needsReview = photoFirst || hasPhotos || requiresReview;
+    const reviewBlock = needsReview
+      ? `\nREVIEW REQUIRED before a final price:\n${(Array.isArray(reviewReasons) ? reviewReasons : []).map((r) => `  • ${r}`).join("\n")}\n${photoFirst ? "No price has been calculated." : "Total above is an estimate for review only."}\n`
       : "";
     const flagsBlock = Array.isArray(flags) && flags.length ? `\nFlags:\n${flags.map((f) => `  • ${f}`).join("\n")}\n` : "";
-
     const ownerMessage =
-      `NEW QUOTE REQUEST\n` +
-      `Customer: ${name}\n` +
-      `Phone: ${phone}\n` +
-      `Zip: ${zipCode ?? "N/A"}\n` +
-      `Total: $${quoteTotal}\n` +
-      reviewBlock +
-      flagsBlock +
-      `\nServices:\n${itemsList}\n\n` +
+      `NEW ${photoFirst ? "PHOTO QUOTE" : "QUOTE"} REQUEST\n` +
+      `Customer: ${name}\nPhone: ${phone}\nZip: ${zipCode ?? "N/A"}\n` +
+      (photoFirst ? "Price: Awaiting review\n" : `Total: $${quoteTotal}\n`) +
+      reviewBlock + flagsBlock +
+      (itemsList ? `\nServices:\n${itemsList}\n\n` : "\n") +
       `Summary: ${quoteSummary ?? "No summary provided."}`;
 
-    // Photos are checked and re-saved as plain JPEGs (no location data) before they are emailed.
-    // A bad photo never loses the customer's request.
+    // Re-save photos as JPEGs without location metadata before attaching them.
     const { attachments, failed: photosFailed } = await quotePhotos(photos);
     const photoBlock = attachments.length || photosFailed
       ? `\nPhotos attached: ${attachments.length}${photosFailed ? ` (${photosFailed} could not be opened; ask for it by text)` : ""}\n`
       : "";
-
-    const customerMessage =
-      `Hey ${name}! We got your quote request for $${quoteTotal}. ` +
-      `We'll contact you to confirm the details and set up your install. ` +
-      `Questions? Call 404-702-4748. - Picture Perfect TV Install`;
-
     try {
-      // Phase 2A SMS foundation only: quote request SMS is intentionally disabled
-      // until outbound SMS sends are added with consent checks and message logging.
-      try {
-        const transporter = createGuardedTransport({
-          service: "gmail",
-          auth: {
-            user: process.env.GMAIL_USER,
-            pass: process.env.GMAIL_APP_PASSWORD,
-          },
-        });
-
-        await transporter.sendMail({
-          from: process.env.EMAIL_FROM || "Picture Perfect TV Install <pptvinstall@gmail.com>",
-          to: process.env.ADMIN_EMAIL || "pptvinstall@gmail.com",
-          subject: `${requiresReview ? "[REVIEW] " : ""}New Quote Request - ${name} - $${quoteTotal}`,
-          text: ownerMessage + photoBlock,
-          attachments,
-        });
-
-        return res.json({ success: true, method: "email", photosFailed });
-      } catch (emailError) {
-        console.error("Quote request email failed:", emailError);
-        return res.status(500).json({ success: false, error: "Could not send notification" });
-      }
-    } catch (error) {
-      console.error("Quote request notification failed:", error);
+      const transporter = createGuardedTransport({
+        service: "gmail",
+        auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+      });
+      await transporter.sendMail({
+        from: process.env.EMAIL_FROM || "Picture Perfect TV Install <pptvinstall@gmail.com>",
+        to: process.env.ADMIN_EMAIL || "pptvinstall@gmail.com",
+        subject: `${hasPhotos ? "[PHOTO REVIEW] " : needsReview ? "[REVIEW] " : ""}New Quote Request - ${name}${photoFirst ? "" : ` - $${quoteTotal}`}`,
+        text: ownerMessage + photoBlock,
+        attachments,
+      });
+      return res.json({ success: true, method: "email", photosFailed });
+    } catch (emailError) {
+      console.error("Quote request email failed:", emailError);
       return res.status(500).json({ success: false, error: "Could not send notification" });
     }
   });

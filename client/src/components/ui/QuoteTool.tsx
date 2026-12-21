@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { QuoteToolContext, useQuoteState, telHref, businessPhone } from "@/components/ui/quote-tool/useQuoteState";
 import QuoteStepForm from "@/components/ui/quote-tool/QuoteStepForm";
 import QuoteResults from "@/components/ui/quote-tool/QuoteResults";
+import PhotoFirstQuote from "@/components/ui/quote-tool/PhotoFirstQuote";
 import QuoteActions from "@/components/ui/quote-tool/QuoteActions";
 
 export default function QuoteTool() {
@@ -81,6 +82,7 @@ export default function QuoteTool() {
             );
           })() : null}
 
+          {step === "build" ? <PhotoFirstQuote /> : null}
           <AnimatePresence mode="wait">
             {(step === "build" || step === "loading") ? <QuoteStepForm key="form-steps" /> : null}
             {step === "review" ? <QuoteResults key="review" /> : null}
