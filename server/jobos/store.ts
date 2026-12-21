@@ -98,6 +98,8 @@ export interface JobOsStore {
   voidInvoice(id: string, at: string): Promise<InvoiceRecord>;
   /** Atomically records a payment and updates paid_cents/status. Caller has already validated policy. */
   recordPayment(invoiceId: string, payment: NewPayment): Promise<{ invoice: InvoiceRecord; payment: PaymentRecord }>;
+  /** Removes a payment recorded by mistake and lowers paid_cents/status in one step. */
+  removePayment(invoiceId: string, paymentId: string): Promise<InvoiceRecord>;
   listPayments(invoiceId: string): Promise<PaymentRecord[]>;
   /** Read-only, for the owner money view. */
   listAllInvoices(): Promise<InvoiceRecord[]>;

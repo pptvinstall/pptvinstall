@@ -1,3 +1,4 @@
+import { createJobsCalendar } from "./services/jobsCalendar";
 import { validPhotoReviewRequest } from "@shared/photo-review-request";
 import { quotePhotos } from "./services/quotePhotos";
 import { blockedStarts, LEGACY_BLOCK_MINUTES, needsSecondInstaller, savedBlockMinutes, stampSchedule, startFits, startsForDate } from "@shared/schedule";
@@ -951,6 +952,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       const booking = await storage.getBookingById(id);
       return booking ? { id: Number(booking.id ?? id), name: booking.name, zipCode: booking.zipCode, serviceType: booking.serviceType, status: booking.status ?? undefined } : undefined;
     },
+    readCalendar: createJobsCalendar({ url: () => process.env.JOBS_CALENDAR_URL }),
     listBookings: async () => (await storage.getAllBookings()) as any[],
     aiEnabled: () => getAiQuoteProtectionConfig().enabled,
   });

@@ -6,7 +6,7 @@ import AdminGate from "@/components/jobos/AdminGate";
 import { Field, Notice, Segmented, inputClass } from "@/components/jobos/controls";
 import { Button } from "@/components/ui/button";
 import { adminFetch, describeError, getAdminToken, money } from "@/lib/adminApi";
-import { dollarsToCents, reviewText, smsHref } from "@/lib/review-text";
+import { dollarsToCents, reviewHref, smsHref } from "@/lib/review-text";
 import { atlantaDateKey } from "@shared/atlantaTime";
 import { directionsUrl, groupDay, routeUrl, type DayItem } from "@shared/jobos/ownerDay";
 
@@ -19,6 +19,11 @@ const linkButton = "inline-flex min-h-[44px] items-center justify-center gap-1.5
 const dollars = (cents: number | null | undefined) => (cents ? (cents / 100).toFixed(cents % 100 ? 2 : 0) : "");
 const dayLabel = (key: string) => new Date(`${key}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
 
+async function setBookingStatus(id: number, status: "completed" | "active") {
+  const res = await fetch(`/api/admin/bookings/${id}/status`, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() }, body: JSON.stringify({ status }) });
+  if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? "Could not update this booking. Try again.");
+}
+
 export default function MyDayPage() {
   return (
     <AdminGate title="My Day">
@@ -29,12 +34,15 @@ export default function MyDayPage() {
 
 function MyDay() {
   const [items, setItems] = useState<DayItem[] | null>(null);
+  const [calendar, setCalendar] = useState<"off" | "ok" | "error">("ok");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [form, setForm] = useState<DayItem | "new" | null>(null);
   const load = useCallback(async () => {
     try {
-      setItems((await adminFetch<{ items: DayItem[] }>("/day")).items);
+      const day = await adminFetch<{ items: DayItem[]; calendar: "off" | "ok" | "error" }>("/day");
+      setItems(day.items);
+      setCalendar(day.calendar);
       setError("");
     } catch (e) {
       setError(describeError(e));
@@ -65,6 +73,8 @@ function MyDay() {
       {error ? <Notice tone="error">{error} <button type="button" className="min-h-[44px] font-bold underline" onClick={() => void load()}>Try again</button></Notice> : null}
       {saved ? <Notice tone="success">{saved}</Notice> : null}
 
+      {calendar === "error" ? <Notice tone="warn">Couldn't read your Google Calendar just now, so jobs may be missing. Check your calendar too.</Notice> : null}
+
       {form ? (
         <JobForm key={form === "new" ? "new" : form.key} item={form === "new" ? null : form} onClose={() => setForm(null)} onSaved={done} />
       ) : (
@@ -91,7 +101,7 @@ function MyDay() {
           ) : null}
           <details className="text-xs text-slate-500">
             <summary className="min-h-[44px] cursor-pointer py-3">Advanced Details</summary>
-            <p>Shows website bookings plus jobs you add here. It does not read your Google Calendar. Payments are what you type in; nothing is checked with Zelle or your bank. This page never messages a customer by itself.</p>
+            <p>Shows website bookings plus jobs you add here. {calendar === "off" ? "Your Google Calendar is not connected yet." : "It also reads one-time Google Calendar events with PPTVInstall in the title, and ignores everything else. It never changes your calendar. New events can take a few minutes to show."} Payments are what you type in; nothing is checked with Zelle or your bank. This page never messages a customer by itself.</p>
           </details>
         </>
       )}
@@ -109,9 +119,26 @@ function Empty({ children }: { children: ReactNode }) {
 function JobCard({ item, showDate, onEdit, onSaved }: { item: DayItem; showDate: boolean; onEdit: () => void; onSaved: (message: string) => Promise<void> }) {
   const [paying, setPaying] = useState(false);
   const [reviewOpened, setReviewOpened] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function run(question: string, action: () => Promise<unknown>, message: string) {
+    if (busy || !window.confirm(question)) return;
+    setBusy(true);
+    setError("");
+    try { await action(); await onSaved(message); } catch (e) { setError(describeError(e)); }
+    setBusy(false);
+  }
+  const canUndo = item.done || item.money.state !== "none";
+  function undo() {
+    const paid = item.money.paidCents;
+    void run(paid ? "Undo the last payment on this job? It comes back out of your totals. The customer won't be told." : "Put this job back to not done? The customer won't be told.", async () => {
+      const result = await adminFetch<{ reopened: boolean }>("/day/undo", { method: "POST", body: { target: item.target, paidCents: paid } });
+      if (result.reopened && "bookingId" in item.target) await setBookingStatus(item.target.bookingId, "active");
+    }, paid ? `Payment undone for ${item.name}.` : `${item.name} is back to not done.`);
+  }
   const future = item.dateKey > atlantaDateKey();
   const text = smsHref(item.phone);
-  const review = smsHref(item.phone, reviewText(item.name));
+  const review = reviewHref(item.phone, item.name);
   const directions = directionsUrl(item.address);
   const owed = item.money.totalCents - item.money.paidCents;
   const asked = reviewOpened || Boolean(item.reviewAskedAt);
@@ -122,6 +149,7 @@ function JobCard({ item, showDate, onEdit, onSaved }: { item: DayItem; showDate:
           <p className="text-sm font-bold text-blue-700">{showDate ? `${dayLabel(item.dateKey)}, ` : ""}{item.timeLabel}</p>
           <h3 className="break-words text-lg font-bold text-slate-900">{item.name}</h3>
           <p className="break-words text-sm text-slate-700">{item.what}</p>
+          {item.tentative ? <Tag tone="warn">Not confirmed</Tag> : null}
         </div>
         <div className="shrink-0 text-right">
           {item.priceCents || item.money.totalCents ? <p className="text-lg font-extrabold text-slate-900">{money(item.money.totalCents || item.priceCents)}</p> : null}
@@ -129,7 +157,7 @@ function JobCard({ item, showDate, onEdit, onSaved }: { item: DayItem; showDate:
         </div>
       </div>
       {item.address ? <p className="break-words text-sm text-slate-700">{item.address}</p> : <p className="text-sm text-amber-800">No address yet.</p>}
-      {item.notes ? <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{item.notes}</p> : null}
+      {item.notes ? <Notes text={item.notes} /> : null}
       <div className="grid grid-cols-3 gap-2">
         {directions ? <a className={linkButton} href={directions} target="_blank" rel="noreferrer"><MapPin className="h-4 w-4" /> Go</a> : null}
         {text ? <a className={linkButton} href={text.replace(/^sms:/, "tel:")}><Phone className="h-4 w-4" /> Call</a> : null}
@@ -140,14 +168,20 @@ function JobCard({ item, showDate, onEdit, onSaved }: { item: DayItem; showDate:
       ) : (
         <div className="grid gap-2">
           {item.money.state !== "paid" && !future ? <Button className="h-12 w-full" onClick={() => setPaying(true)}><Check className="h-4 w-4" /> {item.done || item.money.state !== "none" ? "Got paid" : "Job done"}</Button> : null}
-          {item.done && review ? (
+          {item.done ? (
             <>
               <a className={`${linkButton} w-full`} href={review} onClick={() => { setReviewOpened(true); void adminFetch("/day/review-asked", { method: "POST", body: item.target }).catch(() => undefined); }}>
                 <Star className="h-4 w-4" /> {asked ? "Open review text again" : "Ask for a review"}
               </a>
-              <p className="text-xs text-slate-600">{asked ? "You already opened this text once." : "Opens a text you can check first. You hit send."}</p>
+              <p className="text-xs text-slate-600">{asked ? "You already opened this text once." : text ? "Opens a text you can check first. You hit send." : "Opens a text. Pick the customer, then hit send."}</p>
             </>
           ) : null}
+          {canUndo ? <button type="button" disabled={busy} className="min-h-[44px] text-sm font-semibold text-slate-600 underline" onClick={undo}>{item.money.paidCents ? "Undo payment" : "Undo job done"}</button> : null}
+          {"calendarUid" in item.target ? <button type="button" disabled={busy} className="min-h-[44px] text-sm font-semibold text-slate-600 underline" onClick={() => {
+            const target = item.target;
+            void run("Take this off My Day? It stays on your Google Calendar, and the customer won't be told.", () => adminFetch("/day/hide-calendar", { method: "POST", body: target }), `${item.name} is off your list.`);
+          }}>{future ? "Hide this job" : "Didn't happen"}</button> : null}
+          {error ? <Notice tone="error">{error}</Notice> : null}
           {item.edit ? <button type="button" className="min-h-[44px] text-sm font-semibold text-slate-600 underline" onClick={onEdit}>Edit job</button> : null}
         </div>
       )}
@@ -185,8 +219,7 @@ function PaidForm({ item, onClose, onSaved }: { item: DayItem; onClose: () => vo
     try {
       // Website bookings keep their own done/not done status.
       if ("bookingId" in item.target && !item.done) {
-        const res = await fetch(`/api/admin/bookings/${item.target.bookingId}/status`, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() }, body: JSON.stringify({ status: "completed" }) });
-        if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? "Could not mark this job done. Try again.");
+        await setBookingStatus(item.target.bookingId, "completed");
       }
       await adminFetch("/day/settle", { method: "POST", body: { target: item.target, totalCents: total, payment: paid ? { amountCents: amount, method, tipCents, ...(past && paidOn ? { receivedOn: paidOn } : {}) } : null } });
       await onSaved(paid ? `Saved. ${money(amount)} from ${item.name}${tipCents ? ` plus a ${money(tipCents)} tip` : ""}.` : `Saved. ${item.name} still owes you ${money(balance)}.`);
@@ -266,4 +299,11 @@ function JobForm({ item, onClose, onSaved }: { item: DayItem | null; onClose: ()
       ) : null}
     </form>
   );
+}
+
+/** Calendar notes can be long; keep the card short until tapped. */
+function Notes({ text }: { text: string }) {
+  const box = "whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700";
+  if (text.length <= 140) return <p className={box}>{text}</p>;
+  return <details className={box}><summary className="min-h-[28px] cursor-pointer font-semibold">Notes</summary>{text}</details>;
 }

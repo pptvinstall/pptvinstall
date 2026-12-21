@@ -8,6 +8,10 @@ export function reviewText(name: string): string {
   const first = name.trim().split(/\s+/)[0] || "there";
   return `Hey ${first}, it's Justin with Picture Perfect TV Install. Thanks for having me out! If you have a minute, a quick Google review really helps my small business: ${GOOGLE_WRITE_REVIEW_URL}`;
 }
+/** Without a number, Messages opens with the text ready and the owner picks the person. */
+export function reviewHref(phone: string, name: string): string {
+  return smsHref(phone, reviewText(name)) ?? `sms:?&body=${encodeURIComponent(reviewText(name))}`;
+}
 export function smsHref(phone: string, body?: string): string | null {
   const digits = phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
   if (digits.length !== 10) return null;
