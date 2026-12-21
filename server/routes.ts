@@ -848,7 +848,8 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
           return res.status(409).json({ message: "Only active appointments may be completed." });
         }
         try {
-          if (atlantaSlotInstant(booking.preferredDate, booking.appointmentTime).getTime() > Date.now()) {
+          // Same-day jobs may be finished early; only later days are refused.
+          if (atlantaSlotInstant(booking.preferredDate, booking.appointmentTime).getTime() > Date.now() && booking.preferredDate > atlantaDateKey()) {
             return res.status(409).json({ message: "This appointment has not started yet." });
           }
         } catch {
@@ -948,8 +949,9 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     getClientIp: (req) => getClientIpAddress(req),
     lookupBooking: async (id) => {
       const booking = await storage.getBookingById(id);
-      return booking ? { id: Number(booking.id ?? id), name: booking.name, zipCode: booking.zipCode, serviceType: booking.serviceType } : undefined;
+      return booking ? { id: Number(booking.id ?? id), name: booking.name, zipCode: booking.zipCode, serviceType: booking.serviceType, status: booking.status ?? undefined } : undefined;
     },
+    listBookings: async () => (await storage.getAllBookings()) as any[],
     aiEnabled: () => getAiQuoteProtectionConfig().enabled,
   });
 

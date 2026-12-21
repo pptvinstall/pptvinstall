@@ -36,6 +36,7 @@ const PaymentStatusPage = lazy(() => import("@/pages/PaymentStatus"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const AdminBookings = lazy(() => import("@/pages/admin-bookings"));
 const JobBuilder = lazy(() => import("@/pages/jobos/JobBuilder"));
+const MyDayPage = lazy(() => import("@/pages/jobos/MyDayPage"));
 const JobsPage = lazy(() => import("@/pages/jobos/JobsPage"));
 const PricingConfigPage = lazy(() => import("@/pages/jobos/PricingConfigPage"));
 const CustomerQuotePage = lazy(() => import("@/pages/CustomerQuote"));
@@ -109,6 +110,7 @@ function Router() {
 
         {/* Job OS owner tools (admin-token gated; not linked in nav) */}
         <Route path="/admin/job-builder" component={JobBuilder} />
+        <Route path="/admin/today" component={MyDayPage} />
         <Route path="/admin/jobs" component={JobsPage} />
         <Route path="/admin/pricing-config" component={PricingConfigPage} />
 
@@ -136,7 +138,7 @@ function Router() {
 // Owner tools get a clean full-screen shell: no marketing nav, footer or call button
 // (the floating call button would sit on top of the sticky price bar).
 function isOwnerToolPath(path: string) {
-  return path.startsWith("/admin/job-builder") || path.startsWith("/admin/jobs") || path.startsWith("/admin/pricing-config");
+  return path.startsWith("/admin/today") || path.startsWith("/admin/job-builder") || path.startsWith("/admin/jobs") || path.startsWith("/admin/pricing-config");
 }
 
 function Shell() {

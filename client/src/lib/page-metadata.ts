@@ -61,6 +61,7 @@ const privatePages: Record<string, string> = {
   "/dashboard": "Owner Dashboard",
   "/admin": "Admin",
   "/admin/job-builder": "Job Builder",
+  "/admin/today": "My Day",
   "/admin/jobs": "Jobs",
   "/admin/pricing-config": "Pricing Config",
 };

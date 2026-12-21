@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { blockLabel, needsSecondInstaller, savedBlockMinutes } from "@shared/schedule";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -344,6 +345,8 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
            </div>
          </div>
 
+         <Button asChild className="h-12 w-full text-base"><Link href="/admin/today">My Day: jobs, directions, get paid</Link></Button>
+
          <div className="space-y-3">
            {notificationQuery.isError ? (
              <div role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">
@@ -538,6 +541,9 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                            onClick={() => statusMutation.mutate({ id: booking.id, status: "active" })}>
                            Undo
                          </Button>
+                       ) : null}
+                       {bucket === "completed" ? (
+                         <Button size="sm" asChild><Link href="/admin/today">Payment and review</Link></Button>
                        ) : null}
                        {bucket === "completed" ? (
                          <Button variant="outline" size="sm" disabled={statusMutation.isPending}

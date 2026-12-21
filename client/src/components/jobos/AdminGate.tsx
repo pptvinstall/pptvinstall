@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Loader2, ShieldAlert } from "lucide-react";
 
@@ -32,6 +32,12 @@ export default function AdminGate({ title, children }: { title: string; children
       setChecking(false);
     }
   }
+
+  // Already signed in on another owner page: check that code without another tap.
+  useEffect(() => {
+    if (getAdminToken()) void unlock();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (authed) return <>{children}</>;
 
