@@ -9,9 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Clock, Search, ShieldAlert, Trash2, Edit, TrendingUp, Users, Inbox, X, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { NEVER_HAPPENED_REASON } from "@shared/booking-status";
 import { notificationRetryAllowed, type NotificationDelivery } from "@shared/booking-notifications";
 import {
-  bookingEstimate,
+  bookingDateLabel, bookingEstimate, bookingServiceLabel,
   bookingMatchesFilter,
   bookingSortTime,
   getBookingBucket,
@@ -249,7 +250,27 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/bookings"] });
       toast({ title: "Booking cancelled", description: "We tried to email the customer. Text them if it matters." });
-    }
+    },
+    onError: (error) => toast({
+      title: "Couldn't cancel",
+      description: error instanceof Error ? error.message : "Please try again.",
+      variant: "destructive",
+    }),
+  });
+
+  const neverHappenedMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await adminRequest("POST", `/api/admin/bookings/${id}/never-happened`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/bookings"] });
+      toast({ title: "Booking closed", description: "It's under Cancelled now. The customer wasn't messaged." });
+    },
+    onError: (error) => toast({
+      title: "Couldn't close booking",
+      description: error instanceof Error ? error.message : "Please try again.",
+      variant: "destructive",
+    }),
   });
 
   // Do not call a past, uncompleted booking "revenue" or silently hide it.
@@ -404,6 +425,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                  : phoneDigits.length === 11 && phoneDigits.startsWith("1") ? `+${phoneDigits}` : "";
                const isOpen = booking.status !== "cancelled" && booking.status !== "completed";
                const calendarDraft = bucket === "upcoming" || bucket === "in_progress" ? googleCalendarDraftUrl(booking) : null;
+               const neverHappened = bucket === "cancelled" && booking.cancellationReason === NEVER_HAPPENED_REASON;
                const canMarkCompleted = isOpen && (bucket === "in_progress" || bucket === "past_due");
 
                return (
@@ -418,19 +440,22 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                            className={bucket === "upcoming" || bucket === "in_progress" ? "bg-blue-100 text-blue-800 hover:bg-blue-100" : bucket === "past_due" || bucket === "needs_review" ? "bg-amber-100 text-amber-900 hover:bg-amber-100" : ""}
                          >{statusLabels[bucket]}</Badge>
                          <span className="text-sm font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
-                           Estimate: {bookingEstimate(booking.pricingTotal) > 0 ? `${bookingEstimate(booking.pricingTotal).toFixed(2)}` : "TBD"}
+                           Estimate: {bookingEstimate(booking.pricingTotal) > 0 ? `$${bookingEstimate(booking.pricingTotal).toFixed(2)}` : "TBD"}
                          </span>
                        </div>
                        <div className="text-sm text-slate-500 flex flex-wrap gap-4">
-                         <span className="flex items-center gap-1"><CalendarIcon className="h-4 w-4 text-blue-500"/> {booking.preferredDate}</span>
+                         <span className="flex items-center gap-1"><CalendarIcon className="h-4 w-4 text-blue-500"/> {bookingDateLabel(booking.preferredDate)}</span>
                          <span className="flex items-center gap-1"><Clock className="h-4 w-4 text-blue-500"/> {booking.appointmentTime} ({blockLabel(savedBlockMinutes(booking.pricingBreakdown))} saved)</span>
                          {needsSecondInstaller(booking.pricingBreakdown) ? <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100">Needs 2 people</Badge> : null}
                        </div>
                        <div className="text-xs text-slate-500 font-medium">
-                         {booking.serviceType} • {booking.streetAddress}, {booking.city}
+                         {bookingServiceLabel(booking.serviceType)} • {booking.streetAddress}, {booking.city}
                        </div>
                        {bucket === "past_due" ? (
-                         <p className="text-xs text-amber-900">The appointment time passed. Confirm whether it was completed, cancelled, or needs rescheduling.</p>
+                         <p className="text-xs text-amber-900">This job's time has passed. Did it get done? Tap Mark completed, Never happened, or Move.</p>
+                       ) : null}
+                       {neverHappened ? (
+                         <p className="text-xs text-slate-600">Never happened. The customer wasn't messaged.</p>
                        ) : null}
                        {bucket === "needs_review" ? (
                          <p className="text-xs text-amber-900">Something looks off with the date or time. Check it before you go.</p>
@@ -446,7 +471,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                            };
                            const who = channel === "customer_email" ? "customer" : "you";
                            return <div key={channel} className="flex flex-wrap items-center gap-2">
-                             <span className={delivery?.status === "accepted" ? "text-slate-600" : "text-amber-900"}>
+                             <span className={!delivery || delivery.status === "accepted" ? "text-slate-600" : "text-amber-900"}>
                                To {who}: {delivery ? labels[delivery.status] || "Not sure it sent. Check your Sent folder" : notificationQuery.isLoading ? "Checking…" : "No record (booked before tracking started)"}
                                {delivery && delivery.attempts > 1 ? ` (tried ${delivery.attempts}×)` : ""}
                              </span>
@@ -496,6 +521,22 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
                              }
                            }}>
                            Mark completed
+                         </Button>
+                       ) : null}
+                       {bucket === "past_due" ? (
+                         <Button variant="outline" size="sm" disabled={neverHappenedMutation.isPending}
+                           onClick={() => {
+                             if (window.confirm("Close this as never happened? It moves to Cancelled. We won't message the customer.")) {
+                               neverHappenedMutation.mutate(booking.id);
+                             }
+                           }}>
+                           Never happened
+                         </Button>
+                       ) : null}
+                       {neverHappened ? (
+                         <Button variant="outline" size="sm" disabled={statusMutation.isPending}
+                           onClick={() => statusMutation.mutate({ id: booking.id, status: "active" })}>
+                           Undo
                          </Button>
                        ) : null}
                        {bucket === "completed" ? (

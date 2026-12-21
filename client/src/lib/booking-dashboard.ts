@@ -28,6 +28,24 @@ export interface DashboardBooking {
 /** How long this job is booked for. */
 const windowMs = (booking: DashboardBooking) => savedBlockMinutes(booking.pricingBreakdown) * 60_000;
 
+/** Say how the booking came in, without showing the saved internal code. */
+export function bookingServiceLabel(serviceType?: string | null): string {
+  const value = String(serviceType ?? "").trim();
+  if (value === "quote_generated") return "Booked from an online quote";
+  if (!value || /^booking_[a-z_]+$/.test(value)) return "Booked on the website";
+  return value;
+}
+
+/** "2026-10-22" becomes "Thu, Oct 22, 2026". Anything unreadable is shown as saved. */
+export function bookingDateLabel(date?: string | null): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date ?? ""));
+  if (!match) return String(date ?? "") || "No date";
+  const [year, month, day] = match.slice(1).map(Number);
+  const value = new Date(Date.UTC(year, month - 1, day));
+  if (value.getUTCMonth() !== month - 1 || value.getUTCDate() !== day) return String(date);
+  return value.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" });
+}
+
 /** Keep observed IDs across stale feed responses; first load never alerts. */
 export function observeBookingIds(previous: Set<string> | null, bookings: unknown[]): { seen: Set<string>; added: string[] } {
   const current = new Set<string>();

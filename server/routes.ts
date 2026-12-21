@@ -39,6 +39,7 @@ import { DbJobOsStore } from "./jobos/dbStore";
 import { MemoryJobOsStore } from "./jobos/memoryStore";
 import { BookingNotifications, DbNotificationStore, NotificationConflict } from "./services/bookingNotifications";
 import { notificationChannels, type NotificationChannel } from "@shared/booking-notifications";
+import { NEVER_HAPPENED_REASON } from "@shared/booking-status";
 
 function getAdminTokens() {
   const configuredTokens = [
@@ -832,7 +833,13 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       const booking = await storage.getBookingById(id);
       if (!booking) return res.status(404).json({ message: "Booking not found." });
       if (booking.status === "cancelled") {
-        return res.status(409).json({ message: "Cancelled bookings cannot be reopened here." });
+        // Only a "Never happened" tap can be undone: that customer was never told anything.
+        if (newStatus !== "active" || booking.cancellationReason !== NEVER_HAPPENED_REASON) {
+          return res.status(409).json({ message: "Cancelled bookings cannot be reopened here." });
+        }
+        await storage.updateBooking(id, { status: "active", cancellationReason: "" });
+        console.info("[booking-status] owner undid never-happened", { bookingId: id });
+        return res.json({ id, status: "active" });
       }
       if (booking.status === newStatus) return res.json({ id, status: newStatus });
 
@@ -860,14 +867,54 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     }
   });
 
+  // Closes a past job that never took place. Unlike Cancel, this must never
+  // contact the customer: no email, no text, no calendar change.
+  app.post("/api/admin/bookings/:id/never-happened", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "Choose a valid booking." });
+      const booking = await storage.getBookingById(id);
+      if (!booking) return res.status(404).json({ message: "Booking not found." });
+      if (booking.status === "cancelled" && booking.cancellationReason === NEVER_HAPPENED_REASON) {
+        return res.json({ id, status: "cancelled" });
+      }
+      if (booking.status !== "active" && booking.status !== "scheduled") {
+        return res.status(409).json({ message: "This booking is already closed. Refresh to see it." });
+      }
+      try {
+        if (atlantaSlotInstant(booking.preferredDate, booking.appointmentTime).getTime() > Date.now()) {
+          return res.status(409).json({ message: "This job is still coming up. Use Cancel so the customer finds out." });
+        }
+      } catch {
+        return res.status(422).json({ message: "Fix the date or time on this booking first." });
+      }
+      await storage.updateBooking(id, { status: "cancelled", cancellationReason: NEVER_HAPPENED_REASON });
+      console.info("[booking-status] owner closed job that never happened", { bookingId: id });
+      return res.json({ id, status: "cancelled" });
+    } catch (error) {
+      console.error("[booking-status] never-happened failed", error instanceof Error ? error.name : "unknown_error");
+      return res.status(500).json({ message: "Couldn't close this booking. Nothing was changed." });
+    }
+  });
+
   app.post("/api/admin/bookings/:id/cancel", async (req, res) => {
-    const id = parseInt(req.params.id);
-    const updated = await storage.updateBooking(id, {
-      status: "cancelled",
-      cancellationReason: req.body?.reason,
-    });
-    sendCancellationEmail(updated).catch(e => console.error(e));
-    res.json(updated);
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "Choose a valid booking." });
+      const booking = await storage.getBookingById(id);
+      if (!booking) return res.status(404).json({ message: "Booking not found." });
+      // A second tap must not email the customer a second time.
+      if (booking.status === "cancelled") return res.json(booking);
+      const updated = await storage.updateBooking(id, {
+        status: "cancelled",
+        cancellationReason: req.body?.reason,
+      });
+      sendCancellationEmail(updated).catch(e => console.error(e));
+      return res.json(updated);
+    } catch (error) {
+      console.error("[booking-status] cancel failed", error instanceof Error ? error.name : "unknown_error");
+      return res.status(500).json({ message: "Couldn't cancel this booking. Please try again." });
+    }
   });
 
   // --- JOB OS (owner pricing/job/invoice tools; admin-token protected, see docs/JOB_OS.md) ---
