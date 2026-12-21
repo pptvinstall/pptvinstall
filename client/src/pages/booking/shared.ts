@@ -169,6 +169,13 @@ export function directBookingNeedsQuote(quickDetails: QuickDetails): string | nu
   return null;
 }
 
+const DETAIL_FIELD_ORDER: Array<keyof Details> = ["firstName", "lastName", "phone", "email", "streetAddress", "city", "zipCode"];
+
+/** The first box on the page, top to bottom, that still needs fixing. */
+export function firstInvalidField(errors: Partial<Record<keyof Details, string>>) {
+  return DETAIL_FIELD_ORDER.find((field) => errors[field]) ?? null;
+}
+
 export function validateDetails(details: Details) {
   const next: Partial<Record<keyof Details, string>> = {};
   if (!details.firstName.trim()) next.firstName = "First name is required.";
