@@ -13,13 +13,18 @@ type Props = {
   details: Details;
   errors: Partial<Record<keyof Details, string>>;
   setDetails: React.Dispatch<React.SetStateAction<Details>>;
+  hasSavedDetails: boolean;
+  rememberOnDevice: boolean;
+  setRememberOnDevice: (value: boolean) => void;
+  onUseSavedDetails: () => void;
+  onForgetSavedDetails: () => void;
   extras: string[];
   setExtras: React.Dispatch<React.SetStateAction<string[]>>;
   onBack: () => void;
   onContinue: () => void;
 };
 
-export default function BookingDetailsStep({ details, errors, setDetails, extras, setExtras, onBack, onContinue }: Props) {
+export default function BookingDetailsStep({ details, errors, setDetails, hasSavedDetails, rememberOnDevice, setRememberOnDevice, onUseSavedDetails, onForgetSavedDetails, extras, setExtras, onBack, onContinue }: Props) {
   return (
     <div className="space-y-6">
       <Button variant="ghost" className="pl-0" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Back to date and time</Button>
@@ -28,6 +33,16 @@ export default function BookingDetailsStep({ details, errors, setDetails, extras
           <h1 className="text-3xl font-extrabold text-slate-900">Your details</h1>
           <p className="text-slate-500">We use this to confirm your appointment and know where to go.</p>
         </div>
+        {hasSavedDetails ? (
+          <div className="mt-6 space-y-2 rounded-2xl border border-blue-200 bg-blue-50 p-4">
+            <p className="text-sm font-semibold text-slate-900">Booked with us before?</p>
+            <p className="text-sm text-slate-600">Use the details saved on this device, then check that everything is right for this visit.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" onClick={onUseSavedDetails}>Use my saved details</Button>
+              <Button type="button" variant="ghost" onClick={onForgetSavedDetails}>Forget saved details</Button>
+            </div>
+          </div>
+        ) : null}
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           {([
             { key: "firstName", label: "First name", type: "text", autoComplete: "given-name" },
@@ -73,6 +88,12 @@ export default function BookingDetailsStep({ details, errors, setDetails, extras
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="booking-notes">Special instructions / notes</Label>
             <Textarea id="booking-notes" name="notes" value={details.notes} onChange={(event) => setDetails((current) => ({ ...current, notes: event.target.value }))} placeholder="Parking info, floor number, gate code, TV already unboxed, etc." className="min-h-[140px] rounded-2xl" />
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
+            <label className="flex items-start gap-3 text-sm text-slate-700">
+              <input type="checkbox" checked={rememberOnDevice} onChange={event => setRememberOnDevice(event.target.checked)} className="mt-1" />
+              <span>Remember my name, contact info and address for my next booking on this device (up to 30 days). Only choose this on a device you trust. <a href="/privacy" className="underline">Privacy</a></span>
+            </label>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
             <label className="flex items-start gap-3 text-sm text-slate-700">

@@ -4,7 +4,7 @@ import { BUSINESS_PHONE_DISPLAY, BUSINESS_PHONE_TEL } from "@/lib/business";
 
 // Plain-language privacy notice. Ad platforms (Google Ads, Meta) require one
 // before their tracking is turned on. Owner must review before launch.
-const UPDATED = "December 5, 2026";
+const UPDATED = "December 21, 2026";
 
 const sections = [
   {
@@ -20,6 +20,12 @@ const sections = [
       "To price the job, schedule and confirm your appointment, do the work, and follow up about it.",
       "To send texts or emails you agreed to. Appointment texts and offer texts are separate choices. Reply STOP to any text to opt out.",
       "We don't sell your personal information.",
+    ],
+  },
+  {
+    heading: "Remember your booking details",
+    body: [
+      "If you choose to remember your details, your name, contact details and service address are saved in this browser after a successful booking. You can reuse them for up to 30 days, remove them from the booking form, or clear this site’s browser data. Do not choose this on a shared device. Notes, gate codes, photos, birthdays and consent choices are not saved by this feature.",
     ],
   },
   {

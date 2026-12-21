@@ -1,6 +1,7 @@
 import { normalizeImage } from "../jobos/media/images";
 
-export const MAX_QUOTE_PHOTOS = 4;
+import { MAX_QUOTE_PHOTOS } from "../../shared/quote-photos";
+export { MAX_QUOTE_PHOTOS };
 export type QuotePhotoAttachment = { filename: string; content: Buffer; contentType: "image/jpeg" };
 
 /** Turns the photos sent with a quote request into safe email attachments. Never throws. */

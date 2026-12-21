@@ -33,6 +33,7 @@ import {
   type QuoteSourceMode,
   type StandaloneServices,
 } from "@/components/ui/quote-tool/shared";
+import { activeQuotePhotos, attachQuotePhoto, quotePhotoAttachments } from "@shared/quote-photos";
 import { applyPackageToFormState } from "@shared/pricing/formState";
 import { createWebsiteQuoteSnapshot } from "@shared/pricing/websiteSnapshot";
 import { engineDisplayQuote, fetchPriceSource, requestEnginePrice, type PriceSource } from "@/lib/engine-quote";
@@ -138,12 +139,11 @@ export function useQuoteState() {
 
   // ── Photos (kept in memory only) ──────────────────────────────────────────
   const [photosFailed, setPhotosFailed] = useState(false);
-  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [storedPhotos, setPhotos] = useState<Record<string, string>>({});
+  const photoTvIds = mode === "form" ? formState.tvs.map((tv) => tv.id) : [];
+  const photos = activeQuotePhotos(storedPhotos, photoTvIds);
   function setPhoto(key: string, photo: string | null) {
-    setPhotos((current) => {
-      const { [key]: _old, ...rest } = current;
-      return photo ? { ...rest, [key]: photo } : rest;
-    });
+    setPhotos((current) => attachQuotePhoto(activeQuotePhotos(current, photoTvIds), key, photo));
   }
 
   // ── Quote ─────────────────────────────────────────────────────────────────
@@ -768,6 +768,10 @@ export function useQuoteState() {
       setError("Answer the wire-concealment question before choosing a time.");
       return;
     }
+    if (Object.keys(photos).length > 0) {
+      setStep("contact");
+      return;
+    }
     // Booking already collects contact details. Don't ask for them twice.
     try {
       savePendingQuote(quote);
@@ -827,10 +831,7 @@ export function useQuoteState() {
         requiresReview: quote.requiresReview ?? false,
         reviewReasons: quote.reviewReasons ?? [],
         flags: quote.flags,
-        photos: Object.entries(photos).slice(0, 4).map(([key, data]) => {
-          const index = formState.tvs.findIndex((tv) => tv.id === key);
-          return { label: index >= 0 ? `tv ${index + 1} model sticker` : "job photo", data };
-        }),
+        photos: quotePhotoAttachments(photos, quoteSourceMode === "form" ? photoTvIds : []),
       });
       const sent = (await response.json().catch(() => ({}))) as { photosFailed?: number };
       setPhotosFailed(Boolean(sent.photosFailed));

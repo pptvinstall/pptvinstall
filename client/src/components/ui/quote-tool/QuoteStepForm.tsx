@@ -45,6 +45,7 @@ import {
   extractZipFromDescription,
   isValidFiveDigitZip,
 } from "@/components/ui/quote-tool/shared";
+import { MAX_QUOTE_PHOTOS } from "@shared/quote-photos";
 import PhotoPicker from "@/components/ui/quote-tool/PhotoPicker";
 import { SelectorButton, ToggleCard } from "@/components/ui/quote-tool/QuoteComponents";
 import { useQuoteContext } from "@/components/ui/quote-tool/useQuoteState";
@@ -277,7 +278,7 @@ export default function QuoteStepForm() {
                                   />
                                   {isOversizeTv(tv) ? (
                                     <>
-                                      <PhotoPicker id={`sticker-${tv.id}`} label="Add a photo of the sticker" photo={photos[tv.id]} onChange={(photo) => setPhoto(tv.id, photo)} />
+                                      <PhotoPicker id={`sticker-${tv.id}`} label="Add a photo of the sticker" photo={photos[tv.id]} onChange={(photo) => setPhoto(tv.id, photo)} limitReached={Object.keys(photos).length >= MAX_QUOTE_PHOTOS} />
                                       <SelectorButton selected={tv.modelUnknown === true} className="w-full" onClick={() => updateTv(tv.id, { modelUnknown: !tv.modelUnknown, model: "" })}>
                                         I don&apos;t know my model number
                                       </SelectorButton>

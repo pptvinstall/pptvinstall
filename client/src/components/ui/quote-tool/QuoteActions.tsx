@@ -14,6 +14,7 @@ import { estimateInstallTime, installTimeLabel } from "@shared/install-time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { quoteDisplayState, quoteHasUnpricedLines, quoteTotalLabel } from "@/components/ui/quote-tool/shared";
+import { JOB_PHOTO_OPTIONS, MAX_QUOTE_PHOTOS } from "@shared/quote-photos";
 import PhotoPicker from "@/components/ui/quote-tool/PhotoPicker";
 import { useQuoteContext, businessPhone, telHref, mailtoHref } from "@/components/ui/quote-tool/useQuoteState";
 
@@ -39,6 +40,7 @@ export default function QuoteActions() {
     setPhoto,
     photosFailed,
   } = useQuoteContext();
+  const photoCount = Object.keys(photos).length;
   const installTime = quote ? estimateInstallTime(quote.groups) : null;
 
   return (
@@ -69,6 +71,7 @@ export default function QuoteActions() {
               <Input
                 value={quoteRequest.name}
                 onChange={(event) => setQuoteRequest((current) => ({ ...current, name: event.target.value }))}
+                name="name" autoComplete="name" aria-label="Your name"
                 placeholder="Your name"
                 className="h-12 rounded-xl"
               />
@@ -76,6 +79,7 @@ export default function QuoteActions() {
                 value={quoteRequest.phone}
                 onChange={(event) => setQuoteRequest((current) => ({ ...current, phone: event.target.value }))}
                 placeholder="Phone number"
+                type="tel" name="phone" autoComplete="tel" aria-label="Phone number"
                 inputMode="tel"
                 className="h-12 rounded-xl"
               />
@@ -83,12 +87,18 @@ export default function QuoteActions() {
                 value={quoteRequest.email}
                 onChange={(event) => setQuoteRequest((current) => ({ ...current, email: event.target.value }))}
                 placeholder="Email (optional)"
+                type="email" name="email" autoComplete="email" aria-label="Email (optional)"
                 inputMode="email"
                 className="h-12 rounded-xl"
               />
-              {quoteDisplayState(quote) !== "firm" ? (
-                <PhotoPicker id="job-photo" label="Add a photo of the wall or TV (optional)" photo={photos.job} onChange={(photo) => setPhoto("job", photo)} />
-              ) : null}
+              <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
+                <p className="text-sm font-semibold text-slate-900">Add photos (optional)</p>
+                <p className="text-xs text-slate-600">Show us where the TV will go. We'll review the photos before confirming your price. Don't include private paperwork or people.</p>
+                <p className="text-xs text-slate-500" aria-live="polite">{photoCount} of {MAX_QUOTE_PHOTOS} photos added</p>
+                {JOB_PHOTO_OPTIONS.map(({ key, label }) => (
+                  <PhotoPicker key={key} id={key} label={label} photo={photos[key]} onChange={(photo) => setPhoto(key, photo)} limitReached={photoCount >= MAX_QUOTE_PHOTOS} />
+                ))}
+              </div>
               {quoteRequestError ? <p className="text-sm text-red-600">{quoteRequestError}</p> : null}
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
                 <p>Time on site: {installTime ? `about ${installTimeLabel(installTime)}` : "we'll tell you when we confirm the price"}.</p>
@@ -111,7 +121,7 @@ export default function QuoteActions() {
 
               <div className="space-y-3">
                 <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Choose your next step</p>
-                {quoteDisplayState(quote) === "firm" ? (
+                {quoteDisplayState(quote) === "firm" && photoCount === 0 ? (
                   <button
                     type="button"
                     onClick={handleScheduleNow}
@@ -129,7 +139,7 @@ export default function QuoteActions() {
                   <div className="w-full rounded-[28px] border border-amber-200 bg-amber-50 p-5 text-left">
                     <p className="font-bold text-amber-900">Booking opens after a quick review</p>
                     <p className="mt-1 text-sm text-amber-800">
-                      Part of this quote is custom-priced, so we confirm the final price with you first. Send it below and we&apos;ll reply with your final price.
+                      {photoCount > 0 ? "Send your photos below so we can check the setup and confirm your price." : "Part of this quote is custom-priced, so we confirm the final price with you first. Send it below and we’ll reply with your final price."}
                     </p>
                   </div>
                 )}
@@ -140,7 +150,7 @@ export default function QuoteActions() {
                   onClick={() => handleFollowUpRequest("text_confirm")}
                   className="h-14 w-full rounded-2xl bg-blue-600 text-base font-bold text-white hover:bg-blue-500"
                 >
-                  {quoteDisplayState(quote) === "firm" ? "Send it. Contact me first" : "Send for review"}
+                  {photoCount > 0 ? "Send photos for review" : quoteDisplayState(quote) === "firm" ? "Send it. Contact me first" : "Send for review"}
                 </Button>
 
                 {quoteRequestStatus === "submitting" ? (

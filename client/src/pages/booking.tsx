@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { trackEvent } from "@/lib/analytics";
 import { fetchNextAvailableSlot, fetchTakenSlots } from "@/lib/availability";
 import { cn } from "@/lib/utils";
+import { loadBookingDetails, rememberBookingDetails, forgetBookingDetails } from "@/lib/booking-memory";
 import { blockMinutesFor } from "@shared/schedule";
 
 import BookingLoadingState from "@/pages/booking/BookingLoadingState";
@@ -58,6 +59,25 @@ export default function Booking() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({});
   const [details, setDetails] = useState<Details>(createInitialDetails);
+  const [hasSavedDetails, setHasSavedDetails] = useState(() => Boolean(loadBookingDetails()));
+  const [rememberOnDevice, setRememberOnDevice] = useState(false);
+
+  function useSavedDetails() {
+    const saved = loadBookingDetails();
+    if (!saved) { setHasSavedDetails(false); return; }
+    if (pendingQuote?.zipCode && pendingQuote.zipCode !== saved.zipCode) {
+      // The saved address is for another ZIP; do not silently change a priced quote.\n      setDetails(current => ({ ...current, firstName: saved.firstName, lastName: saved.lastName, phone: saved.phone, email: saved.email }));
+      toast({ title: "Contact details added", description: "Your saved address is in a different ZIP. Enter the address for this quote." });
+    } else {
+      setDetails(current => ({ ...current, ...saved }));
+    }
+    setErrors({});
+  }
+
+  function forgetSavedDetails() {
+    if (forgetBookingDetails()) { setHasSavedDetails(false); setRememberOnDevice(false); }
+    else toast({ title: "Could not clear saved details", description: "Clear this site’s data in your browser settings.", variant: "destructive" });
+  }
   const [extras, setExtras] = useState<string[]>([]);
   const [quickDetails, setQuickDetails] = useState<QuickDetails>(createInitialQuickDetails);
 
@@ -300,6 +320,9 @@ export default function Booking() {
         console.warn("Booking response could not be parsed; asking customer to verify instead of retrying.");
       }
       const receiptVerified = saved?.id !== undefined;
+      if (receiptVerified && rememberOnDevice && !rememberBookingDetails(details)) {
+        toast({ title: "Booking saved", description: "Your browser did not save details for next time." });
+      }
 
       if (typeof window !== "undefined") {
         try {
@@ -426,6 +449,11 @@ export default function Booking() {
               details={details}
               errors={errors}
               setDetails={setDetails}
+              hasSavedDetails={hasSavedDetails}
+              rememberOnDevice={rememberOnDevice}
+              setRememberOnDevice={setRememberOnDevice}
+              onUseSavedDetails={useSavedDetails}
+              onForgetSavedDetails={forgetSavedDetails}
               extras={extras}
               setExtras={setExtras}
               onBack={() => setStep(1)}
