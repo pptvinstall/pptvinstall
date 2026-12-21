@@ -59,7 +59,8 @@ import { hashObject } from "@shared/pricing/hash";
 import { addDays, assertDocumentSafe, buildEstimateDocument, buildInvoiceDocument, buildReceiptDocument, localDate, type CustomerDocument } from "@shared/jobos/documents";
 import { buildOwnerMoneySummary, type OwnerMoneySummary } from "@shared/jobos/ownerSummary";
 import { atlantaDateKey } from "@shared/atlantaTime";
-import { buildDayItems, dayJobSchema, dayMeta, dayTargetSchema, instantFor, settleSchema, withDayMeta, type DayBooking, type DayTarget } from "@shared/jobos/ownerDay";
+import type { CalendarJob } from "@shared/jobos/calendarJobs";
+import { buildDayItems, dayJobSchema, dayMeta, dayTargetSchema, instantFor, settleSchema, undoSchema, withDayMeta, type DayBooking, type DayTarget } from "@shared/jobos/ownerDay";
 import { MEDIA_HINTS, type JobContact, type InvoiceRecord, type JobRecord, type MediaRecord, type QuoteRecord, type QuoteVersionRecord, type ShadowSampleRecord, type ShadowSampleSummary, type StoredConfig } from "@shared/jobos/types";
 import { buildUnifiedProposal, combineIntakeText, proposalToScope, reviewDecisionsSchema, type ImageAnalysisResult, type ImageObservation, type UnifiedProposal } from "@shared/jobos/unifiedIntake";
 import type { AiScopeIntake } from "@shared/jobos/intake";
@@ -515,15 +516,15 @@ export class JobOsService {
 
   // ---------------------------------------------------------------- my day
   /** Website bookings plus jobs added by hand, with recorded money. */
-  async dayItems(bookings: DayBooking[]) {
+  async dayItems(bookings: DayBooking[], calendar: CalendarJob[] = []) {
     const [jobs, invoices] = await Promise.all([this.store.listJobs({ limit: 100_000 }), this.store.listAllInvoices()]);
-    return buildDayItems({ bookings, jobs, invoices });
+    return buildDayItems({ bookings, jobs, invoices, calendar });
   }
 
   /** Add or change a job the owner took by text, DM or phone. Never contacts the customer. */
   async saveDayJob(input: unknown, jobId?: string): Promise<JobRecord> {
     const d = dayJobSchema.parse(input);
-    const contact: JobContact = { name: d.name, ...(d.phone ? { phone: d.phone } : {}), ...(d.street ? { street: d.street } : {}), ...(d.city ? { city: d.city } : {}), state: "GA", ...(d.zip ? { zip: d.zip } : {}) };
+    const contact: JobContact = { name: d.name, ...(d.phone ? { phone: d.phone } : {}), ...(d.street ? { street: d.street } : {}), ...(d.city ? { city: d.city } : {}), state: /\bGA\b/.test(d.street ?? "") ? "" : "GA", ...(d.zip ? { zip: d.zip } : {}) };
     const scheduledFor = instantFor(d.date, d.time).toISOString();
     if (jobId) {
       const job = await this.requireJob(jobId);
@@ -546,8 +547,23 @@ export class JobOsService {
     return this.store.updateJob(jobId, { status: "cancelled" });
   }
 
-  private async jobForTarget(target: DayTarget): Promise<JobRecord> {
+  /** Takes a calendar job off My Day. The Google Calendar event itself is never changed. */
+  async hideCalendarJob(uid: string, calendar: CalendarJob[]) {
+    const job = await this.jobForTarget({ calendarUid: uid }, calendar);
+    return this.removeDayJob(job.id);
+  }
+
+  private async jobForTarget(target: DayTarget, calendar: CalendarJob[] = []): Promise<JobRecord> {
     if ("jobId" in target) return this.requireJob(target.jobId);
+    if ("calendarUid" in target) {
+      const existing = (await this.store.listJobs({ limit: 100_000 })).find((j) => dayMeta(j).calendarUid === target.calendarUid);
+      if (existing) return existing;
+      const event = calendar.find((c) => c.uid === target.calendarUid);
+      if (!event) throw new ConflictError("This job isn't on your calendar anymore. Refresh to see the latest.", "CALENDAR_GONE");
+      const job = await this.createJob({ title: event.what, customerLabel: event.name, scheduledFor: event.startsAt, notes: event.notes || null, source: "manual" });
+      const contact: JobContact = { name: event.name, ...(event.phone ? { phone: event.phone } : {}), ...(event.address ? { street: event.address } : {}), state: "" };
+      return this.store.updateJob(job.id, { status: "scheduled", contact, context: withDayMeta(job.context, { calendarUid: event.uid, agreedCents: event.priceCents ?? undefined }) });
+    }
     const linked = (await this.store.listJobs({ limit: 100_000 })).filter((j) => j.bookingId === target.bookingId && j.status !== "cancelled" && j.source !== "synthetic");
     if (linked.length) {
       for (const job of linked) if ((await this.store.listInvoicesForJob(job.id)).some((i) => i.status !== "void")) return job;
@@ -561,15 +577,15 @@ export class JobOsService {
    * Records what the owner says; it does not check Zelle, Apple Pay or a bank, and sends nothing.
    * Safe to retry: an invoice left open by a failed attempt is reused, and a paid job is refused.
    */
-  async settleDayJob(input: unknown) {
+  async settleDayJob(input: unknown, calendar: CalendarJob[] = []) {
     const { target, totalCents, payment } = settleSchema.parse(input);
-    const lock = "jobId" in target ? target.jobId : `b${target.bookingId}`;
+    const lock = JSON.stringify(target);
     if (this.settling.has(lock)) throw new ConflictError("Still saving. Give it a second.", "SETTLE_BUSY");
     this.settling.add(lock);
     try {
       if (payment && payment.amountCents > totalCents) throw new ConflictError("They paid more than the price. Put the extra under Tip, or raise the price.", "OVERPAYMENT");
       if (payment?.receivedOn && payment.receivedOn > atlantaDateKey(this.now())) throw new ConflictError("The day they paid can't be in the future.", "FUTURE_PAYMENT");
-      const job = await this.jobForTarget(target);
+      const job = await this.jobForTarget(target, calendar);
       if (job.status === "cancelled") throw new ConflictError("This job was removed.", "JOB_LOCKED");
       const live = (await this.store.listInvoicesForJob(job.id)).filter((i) => i.status !== "void");
       if (live.length > 1) throw new ConflictError("This job has more than one invoice. Record the payment from Jobs.", "MANY_INVOICES");
@@ -593,6 +609,39 @@ export class JobOsService {
         return { jobId: job.id, invoiceId: invoice.id, paidCents: result.invoice.paidCents, balanceCents: result.balanceCents };
       }
       return { jobId: job.id, invoiceId: invoice.id, paidCents: invoice.paidCents, balanceCents: invoice.totalCents - invoice.paidCents };
+    } finally {
+      this.settling.delete(lock);
+    }
+  }
+
+  /**
+   * Undo for a wrong tap. Takes back the latest payment; once nothing is left, the job goes back to
+   * not done and its invoice is voided. A history of what was undone stays on the job.
+   */
+  async undoDayJob(input: unknown) {
+    const { target, paidCents } = undoSchema.parse(input);
+    const lock = JSON.stringify(target);
+    if (this.settling.has(lock)) throw new ConflictError("Still saving. Give it a second.", "SETTLE_BUSY");
+    this.settling.add(lock);
+    try {
+      const job = await this.jobForTarget(target);
+      const live = (await this.store.listInvoicesForJob(job.id)).filter((i) => i.status !== "void");
+      if (live.length > 1) throw new ConflictError("This job has more than one invoice. Fix it from Jobs.", "MANY_INVOICES");
+      const invoice = live[0];
+      if ((invoice?.paidCents ?? 0) !== paidCents) throw new ConflictError("This job just changed. Check it and try again.", "CHANGED");
+      const day = dayMeta(job);
+      const payments = invoice ? await this.store.listPayments(invoice.id) : [];
+      const last = [...payments].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).pop();
+      let undone = day.undone ?? [];
+      if (invoice && last) {
+        if (last.method === "card") throw new ConflictError("Card payments have to be refunded where they were charged.", "CARD_PAYMENT");
+        undone = [...undone, { amountCents: last.amountCents, tipCents: last.tipCents, method: last.method, receivedAt: last.receivedAt, undoneAt: this.now().toISOString() }];
+        await this.store.removePayment(invoice.id, last.id);
+      }
+      const reopened = payments.length <= 1;
+      if (reopened && invoice) await this.store.voidInvoice(invoice.id, this.now().toISOString());
+      await this.store.updateJob(job.id, { status: reopened ? "scheduled" : "invoiced", context: withDayMeta(job.context, { undone, ...(reopened ? { doneAt: undefined } : {}) }) });
+      return { jobId: job.id, reopened, undoneCents: last?.amountCents ?? 0 };
     } finally {
       this.settling.delete(lock);
     }

@@ -1,4 +1,5 @@
 import type { DayBooking } from "@shared/jobos/ownerDay";
+import type { JobsCalendarResult } from "../services/jobsCalendar";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { MEDIA_HINTS } from "@shared/jobos/types";
 import { MAX_UPLOAD_BYTES, MediaValidationError } from "./media/images";
@@ -52,6 +53,8 @@ export interface JobOsRouteDeps {
   aiEnabled: () => boolean;
   /** Website bookings for the owner's day list. */
   listBookings?: () => Promise<DayBooking[]>;
+  /** Install jobs on the owner's Google Calendar (read-only). */
+  readCalendar?: () => Promise<JobsCalendarResult>;
 }
 
 export function registerJobOsRoutes(app: Express, deps: JobOsRouteDeps) {
@@ -141,7 +144,19 @@ export function registerJobOsRoutes(app: Express, deps: JobOsRouteDeps) {
   // Owner money view (read-only): recorded payments, open invoices and booking ↔ invoice links for receipts.
   app.get(`${A}/owner-summary`, wrap(async (_req, res) => res.set("Cache-Control", "no-store").json(await service.ownerMoneySummary())));
   // Owner "My Day": website bookings and hand-added jobs in one list. Nothing here messages a customer.
-  app.get(`${A}/day`, wrap(async (_req, res) => res.set("Cache-Control", "no-store").json({ items: await service.dayItems(deps.listBookings ? await deps.listBookings() : []) })));
+  const readCalendar = deps.readCalendar ?? (async (): Promise<JobsCalendarResult> => ({ state: "off", jobs: [] }));
+  app.get(`${A}/day`, wrap(async (_req, res) => {
+    const [bookings, calendar] = await Promise.all([deps.listBookings ? deps.listBookings() : [], readCalendar()]);
+    res.set("Cache-Control", "no-store").json({ items: await service.dayItems(bookings, calendar.jobs), calendar: calendar.state });
+  }));
+  app.post(`${A}/day/hide-calendar`, wrap(async (req, res) => {
+    const { calendarUid } = z.object({ calendarUid: z.string().min(1).max(300) }).strict().parse(req.body);
+    res.json({ id: (await service.hideCalendarJob(calendarUid, (await readCalendar()).jobs)).id });
+  }));
+  app.post(`${A}/day/undo`, wrap(async (req, res) => {
+    await requireBooking(req.body?.target);
+    res.json(await service.undoDayJob(req.body));
+  }));
   app.post(`${A}/day/jobs`, wrap(async (req, res) => res.status(201).json({ id: (await service.saveDayJob(req.body)).id })));
   app.patch(`${A}/day/jobs/:id`, wrap(async (req, res) => res.json({ id: (await service.saveDayJob(req.body, idParam(req))).id })));
   app.post(`${A}/day/jobs/:id/remove`, wrap(async (req, res) => res.json({ id: (await service.removeDayJob(idParam(req))).id })));
@@ -154,7 +169,7 @@ export function registerJobOsRoutes(app: Express, deps: JobOsRouteDeps) {
   };
   app.post(`${A}/day/settle`, wrap(async (req, res) => {
     await requireBooking(req.body?.target);
-    res.json(await service.settleDayJob(req.body));
+    res.json(await service.settleDayJob(req.body, req.body?.target?.calendarUid ? (await readCalendar()).jobs : []));
   }));
   app.post(`${A}/day/review-asked`, wrap(async (req, res) => {
     await requireBooking(req.body);

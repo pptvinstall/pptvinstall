@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { addDateKeyDays, atlantaDateKey, atlantaSlotInstant, isValidDateKey } from "../atlantaTime";
+import type { CalendarJob } from "./calendarJobs";
 import type { InvoiceRecord, JobRecord } from "./types";
 
 // "My Day": one list of website bookings and jobs the owner added by hand (texts, DMs, calls).
@@ -13,11 +14,17 @@ export interface DayMeta {
   agreedCents?: number;
   doneAt?: string;
   reviewAskedAt?: string;
+  /** Google Calendar event this record came from, so it is not listed twice. */
+  calendarUid?: string;
+  /** Payments taken back with Undo. Kept as a history; never counted. */
+  undone?: Array<{ amountCents: number; tipCents: number; method: string; receivedAt: string; undoneAt: string }>;
 }
 const dayMetaSchema = z.object({
   agreedCents: z.number().int().min(0).max(10_000_000).optional().catch(undefined),
   doneAt: z.string().optional().catch(undefined),
   reviewAskedAt: z.string().optional().catch(undefined),
+  calendarUid: z.string().optional().catch(undefined),
+  undone: z.array(z.object({ amountCents: z.number(), tipCents: z.number(), method: z.string(), receivedAt: z.string(), undoneAt: z.string() })).optional().catch(undefined),
 });
 export function dayMeta(job: Pick<JobRecord, "context"> | undefined): DayMeta {
   const parsed = dayMetaSchema.safeParse((job?.context as { day?: unknown } | undefined)?.day ?? {});
@@ -45,6 +52,7 @@ export const dayJobSchema = z.object({
 export const dayTargetSchema = z.union([
   z.object({ bookingId: z.number().int().positive() }).strict(),
   z.object({ jobId: z.string().uuid() }).strict(),
+  z.object({ calendarUid: z.string().min(1).max(300) }).strict(),
 ]);
 export type DayTarget = z.infer<typeof dayTargetSchema>;
 
@@ -61,6 +69,9 @@ export const settleSchema = z.object({
     receivedOn: z.string().refine(isValidDateKey, "Pick the day they paid.").optional(),
   }).nullable(),
 }).strict();
+
+/** `paidCents` is what the owner saw, so a double tap can never undo two payments. */
+export const undoSchema = z.object({ target: dayTargetSchema, paidCents: z.number().int().min(0) }).strict();
 
 /** "17:30" -> "5:30 PM" */
 export function slotFromTime(time: string): string {
@@ -81,7 +92,9 @@ export interface DayMoney {
 export interface DayItem {
   key: string;
   target: DayTarget;
-  source: "website" | "added";
+  source: "website" | "added" | "calendar";
+  /** Calendar title says HOLD or pending. */
+  tentative?: boolean;
   name: string;
   phone: string;
   address: string;
@@ -129,7 +142,7 @@ function serviceLabel(serviceType?: string | null) {
   return !s || s === "quote_generated" || /^booking_[a-z_]+$/.test(s) ? "TV install booked on the website" : s;
 }
 
-export function buildDayItems(args: { bookings: DayBooking[]; jobs: JobRecord[]; invoices: InvoiceRecord[] }): DayItem[] {
+export function buildDayItems(args: { bookings: DayBooking[]; jobs: JobRecord[]; invoices: InvoiceRecord[]; calendar?: CalendarJob[] }): DayItem[] {
   const jobs = args.jobs.filter((j) => j.source !== "synthetic" && j.status !== "cancelled");
   const items: DayItem[] = [];
   for (const b of args.bookings) {
@@ -166,6 +179,19 @@ export function buildDayItems(args: { bookings: DayBooking[]; jobs: JobRecord[];
       priceCents: meta.agreedCents ?? null, done: Boolean(meta.doneAt) || j.status === "completed" || j.status === "paid",
       money: moneyFor([j.id], args.invoices), reviewAskedAt: meta.reviewAskedAt ?? null,
       edit: { name, phone: c?.phone ?? "", street: c?.street ?? "", city: c?.city ?? "", zip: c?.zip ?? "", what: j.title, date: dateKey, time: parts, priceCents: meta.agreedCents ?? null, notes: j.notes ?? "" },
+    });
+  }
+  const saved = new Set(args.jobs.map((j) => dayMeta(j).calendarUid).filter(Boolean));
+  const firstName = (name: string) => name.toLowerCase().split(/\s+/)[0];
+  const typed = new Set(items.map((i) => `${i.startsAt}|${firstName(i.name)}`));
+  for (const c of args.calendar ?? []) {
+    if (saved.has(c.uid) || typed.has(`${c.startsAt}|${firstName(c.name)}`)) continue;
+    const start = new Date(c.startsAt);
+    items.push({
+      key: `c${c.uid}`, target: { calendarUid: c.uid }, source: "calendar", tentative: c.tentative,
+      name: c.name, phone: c.phone, address: c.address, what: c.what, notes: c.notes,
+      dateKey: atlantaDateKey(start), timeLabel: atlantaTimeLabel(start), startsAt: c.startsAt,
+      priceCents: c.priceCents, done: false, money: { state: "none", totalCents: 0, paidCents: 0 }, reviewAskedAt: null,
     });
   }
   return items.sort((a, b) => a.startsAt.localeCompare(b.startsAt));

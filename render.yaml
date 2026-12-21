@@ -23,6 +23,9 @@ services:
         sync: false
       - key: GOOGLE_SERVICE_ACCOUNT_KEY
         sync: false
+      # Read-only Google Calendar link for My Day. Works like a password.
+      - key: JOBS_CALENDAR_URL
+        sync: false
       - key: CALENDAR_SYNC_ENABLED
         value: "false"
       - key: ADMIN_PASSWORD

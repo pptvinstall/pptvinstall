@@ -217,6 +217,17 @@ export class MemoryJobOsStore implements JobOsStore {
     i.status = deriveInvoiceStatus({ totalCents: i.totalCents, paidCents: i.paidCents, voided: !!i.voidedAt, sent: !!i.sentAt || i.paidCents > 0 });
     return { invoice: clone(i), payment: clone(rec) };
   }
+  async removePayment(invoiceId: string, paymentId: string) {
+    const i = this.invoices.get(invoiceId);
+    if (!i) throw new NotFoundError("Invoice");
+    const list = this.payments.get(invoiceId) ?? [];
+    const gone = list.find((p) => p.id === paymentId);
+    if (!gone) throw new NotFoundError("Payment");
+    this.payments.set(invoiceId, list.filter((p) => p !== gone));
+    i.paidCents -= gone.amountCents;
+    i.status = deriveInvoiceStatus({ totalCents: i.totalCents, paidCents: i.paidCents, voided: !!i.voidedAt, sent: !!i.sentAt || i.paidCents > 0 });
+    return clone(i);
+  }
   async listPayments(invoiceId: string) {
     return clone(this.payments.get(invoiceId) ?? []);
   }

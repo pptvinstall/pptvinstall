@@ -390,6 +390,18 @@ export class DbJobOsStore implements JobOsStore {
       return { invoice: toInvoice(updated!), payment: toPayment(payment!) };
     });
   }
+  async removePayment(invoiceId: string, paymentId: string) {
+    return this.db.transaction(async (tx) => {
+      const [inv] = await tx.select().from(s.invoices).where(eq(s.invoices.id, invoiceId)).for("update").limit(1);
+      if (!inv) throw new NotFoundError("Invoice");
+      const [gone] = await tx.delete(s.payments).where(and(eq(s.payments.id, paymentId), eq(s.payments.invoiceId, invoiceId))).returning();
+      if (!gone) throw new NotFoundError("Payment");
+      const paid = inv.paidCents - gone.amountCents;
+      const status = deriveInvoiceStatus({ totalCents: inv.totalCents, paidCents: paid, voided: !!inv.voidedAt, sent: !!inv.sentAt || paid > 0 });
+      const [updated] = await tx.update(s.invoices).set({ paidCents: paid, status }).where(eq(s.invoices.id, invoiceId)).returning();
+      return toInvoice(updated!);
+    });
+  }
   async listPayments(invoiceId: string) {
     const rows = await this.db.select().from(s.payments).where(eq(s.payments.invoiceId, invoiceId)).orderBy(s.payments.createdAt);
     return rows.map(toPayment);
