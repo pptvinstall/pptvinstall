@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { Check } from "lucide-react";
 import { useLocation } from "wouter";
@@ -17,6 +17,7 @@ import {
   directBookingNeedsQuote,
   createInitialDetails,
   createInitialQuickDetails,
+  firstInvalidField,
   getAvailableSlots,
   nextAvailableDate,
   notesWithExtras,
@@ -59,6 +60,30 @@ export default function Booking() {
   const [details, setDetails] = useState<Details>(createInitialDetails);
   const [extras, setExtras] = useState<string[]>([]);
   const [quickDetails, setQuickDetails] = useState<QuickDetails>(createInitialQuickDetails);
+
+  // Each step is a different height, so without this a phone is left looking at the footer.
+  const progressRef = useRef<HTMLDivElement>(null);
+  const screen = !pendingQuote && !directConfigured ? "entry" : `step-${step}`;
+  const lastScreen = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = lastScreen.current;
+    lastScreen.current = screen;
+    // The first screen and a saved quote loading in are not steps the customer took.
+    if (previous === null || (previous === "entry" && pendingQuote)) return;
+    if (screen === "entry") window.scrollTo(0, 0);
+    else progressRef.current?.scrollIntoView({ block: "start" });
+  }, [screen, pendingQuote]);
+
+  // Take the customer to the first box that needs fixing.
+  const showFirstProblem = (problems: Partial<Record<keyof Details, string>>) => {
+    const field = firstInvalidField(problems);
+    if (!field) return;
+    window.requestAnimationFrame(() => {
+      const input = document.getElementById(`booking-${field}`);
+      input?.focus({ preventScroll: true });
+      input?.scrollIntoView({ block: "center" });
+    });
+  };
 
   useEffect(() => {
     trackEvent("booking_page_visit", { path: "/booking" });
@@ -182,6 +207,8 @@ export default function Booking() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length === 0) {
       setStep(3);
+    } else {
+      showFirstProblem(nextErrors);
     }
   }
 
@@ -347,7 +374,7 @@ export default function Booking() {
           <QuoteSummaryCard pendingQuote={pendingQuote} quoteExpanded={quoteExpanded} onToggleExpanded={() => setQuoteExpanded((current) => !current)} />
         </Suspense>
 
-        <div className="mb-8 rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm">
+        <div ref={progressRef} data-testid="booking-progress" className="mb-8 scroll-mt-24 rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             {stepFlow.map((entry, index) => {
               const complete = step > entry.id;

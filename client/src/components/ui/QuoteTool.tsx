@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, Sparkles } from "lucide-react";
 
@@ -13,9 +14,18 @@ export default function QuoteTool() {
   const state = useQuoteState();
   const { step, stepFlow, error } = state;
 
+  // Start each step at the top, so the price is the first thing people see.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
+    cardRef.current?.scrollIntoView({ block: "start" });
+  }, [step]);
+
   return (
     <QuoteToolContext.Provider value={state}>
-      <Card className="mx-auto w-full max-w-5xl overflow-clip rounded-[32px] border-slate-200 bg-white shadow-2xl">
+      <Card ref={cardRef} className="mx-auto w-full max-w-5xl scroll-mt-20 overflow-clip rounded-[32px] border-slate-200 bg-white shadow-2xl">
         <div className="bg-slate-900 px-5 py-5 text-white md:px-8 md:py-6">
           <div className="flex items-start gap-4">
             <div className="hidden rounded-2xl bg-blue-600/20 p-3 text-blue-300 sm:block">

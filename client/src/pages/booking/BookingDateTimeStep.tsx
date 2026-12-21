@@ -70,7 +70,7 @@ export default function BookingDateTimeStep({
     <div className="space-y-6">
       {!isQuoteFlow ? <Button variant="ghost" className="pl-0" onClick={onBackToEntry}><ArrowLeft className="mr-2 h-4 w-4" />Back</Button> : null}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div><h1 className="text-3xl font-extrabold text-slate-900">Pick your date and time</h1><p className="mt-2 text-slate-500">Choose an available time. Your slot is confirmed when you submit your booking.</p></div>
+        <div><h1 className="text-3xl font-extrabold text-slate-900">Pick your date and time</h1><p className="mt-2 text-slate-500">Choose an available time. We hold it when you book, then contact you to confirm.</p></div>
         <Button onClick={onFindNextASAP} disabled={isSearching} className="h-12 rounded-2xl bg-amber-400 px-6 font-bold text-amber-950 hover:bg-amber-300">{isSearching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarDays className="mr-2 h-4 w-4" />}{isSearching ? "Finding earliest..." : "Earliest available"}</Button>
       </div>
 
@@ -108,7 +108,7 @@ export default function BookingDateTimeStep({
             </div>
           ) : null}
           {date && availabilityReady ? availableSlots.length > 0 ? <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">{getAllSlots(date).map((slot) => { const unavailable = !availableSlots.includes(slot); const selected = time === slot; const suggested = suggestedSlots.includes(slot); return <Button key={slot} type="button" variant={selected ? "default" : "outline"} disabled={unavailable} onClick={() => { setTime(slot); setHeldSlot(slot); setSlotConflict(""); }} className={cn("h-12 rounded-2xl", unavailable && "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through hover:bg-slate-100", selected && "bg-blue-600 text-white hover:bg-blue-600", suggested && !unavailable && !selected && "border-amber-300 bg-amber-50 text-amber-900")}>{selected ? <Check className="mr-2 h-4 w-4" /> : null}{slot}</Button>; })}</div> : <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">{date.getDay() > 0 && date.getDay() < 6 && jobMinutes > 210 ? "This job is too long for a weekday evening. Please pick a Saturday or Sunday." : "Nothing fits this job on this day. Try another day, or call or text 404-702-4748."}</div> : null}
-          {time && availabilityReady ? <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900"><div className="flex items-center justify-between gap-3"><span>Selected time (confirmed on submission)</span><span className="font-semibold">{time}</span></div></div> : null}
+          {time && availabilityReady ? <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900"><div className="flex items-center justify-between gap-3"><span>Your time (held when you book)</span><span className="font-semibold">{time}</span></div></div> : null}
           {earliestAvailable && date ? <p className="mt-4 text-sm text-slate-500">Earliest available for this day: <span className="font-semibold text-slate-900">{earliestAvailable}</span></p> : null}
           <div className="mt-8 flex justify-end"><Button className="h-12 rounded-2xl bg-blue-600 px-6 font-bold text-white hover:bg-blue-500" disabled={!date || !time || heldSlot !== time || !availabilityReady || !availableSlots.includes(time)} onClick={onContinue}>Continue</Button></div>
         </Card>

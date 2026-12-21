@@ -74,22 +74,7 @@ export default function BookingDetailsStep({ details, errors, setDetails, extras
             <Label htmlFor="booking-notes">Special instructions / notes</Label>
             <Textarea id="booking-notes" name="notes" value={details.notes} onChange={(event) => setDetails((current) => ({ ...current, notes: event.target.value }))} placeholder="Parking info, floor number, gate code, TV already unboxed, etc." className="min-h-[140px] rounded-2xl" />
           </div>
-          <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="booking-birthday">Birthday</Label>
-            <Input id="booking-birthday" name="birthday" type="date" value={details.birthday} onChange={(event) => setDetails((current) => ({ ...current, birthday: event.target.value }))} className="h-12 rounded-xl" />
-            <p className="text-sm text-slate-500">Optional — used only for birthday offers if you opt in.</p>
-          </div>
-          <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
-            <p className="text-sm font-semibold text-slate-900">Optional offers and reminders</p>
-            <label className="flex items-start gap-3 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={details.emailMarketingOptIn}
-                onChange={(event) => setDetails((current) => ({ ...current, emailMarketingOptIn: event.target.checked }))}
-                className="mt-1"
-              />
-              <span>Email me helpful reminders, seasonal offers, and Picture Perfect TV Install promotions.</span>
-            </label>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
             <label className="flex items-start gap-3 text-sm text-slate-700">
               <input
                 type="checkbox"
@@ -98,6 +83,19 @@ export default function BookingDetailsStep({ details, errors, setDetails, extras
                 className="mt-1"
               />
               <span>Text me appointment confirmations and reminders for this booking. Message/data rates may apply. Reply STOP to opt out.</span>
+            </label>
+          </div>
+          <details className="rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-900">Want deals from us? (optional)</summary>
+            <div className="mt-4 space-y-3">
+            <label className="flex items-start gap-3 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={details.emailMarketingOptIn}
+                onChange={(event) => setDetails((current) => ({ ...current, emailMarketingOptIn: event.target.checked }))}
+                className="mt-1"
+              />
+              <span>Email me helpful reminders, seasonal offers, and Picture Perfect TV Install promotions.</span>
             </label>
             <label className="flex items-start gap-3 text-sm text-slate-700">
               <input
@@ -117,11 +115,17 @@ export default function BookingDetailsStep({ details, errors, setDetails, extras
               />
               <span>Send me birthday offers by email/text if I opted into those channels.</span>
             </label>
-            <p className="text-xs text-slate-500">Transactional appointment texts are separate from marketing SMS consent.</p>
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="booking-birthday">Birthday</Label>
+                <Input id="booking-birthday" name="birthday" type="date" value={details.birthday} onChange={(event) => setDetails((current) => ({ ...current, birthday: event.target.value }))} className="h-12 rounded-xl" />
+                <p className="text-sm text-slate-500">Only used for birthday offers.</p>
+              </div>
+              <p className="text-xs text-slate-500">Deal texts are separate from texts about your appointment.</p>
+            </div>
+          </details>
         </div>
         <div className="mt-8 flex justify-end">
-          <Button className="h-12 rounded-2xl bg-blue-600 px-6 font-bold text-white hover:bg-blue-500" onClick={onContinue}>Continue</Button>
+          <Button className="h-12 w-full rounded-2xl bg-blue-600 px-6 md:w-auto font-bold text-white hover:bg-blue-500" onClick={onContinue}>Continue</Button>
         </div>
       </Card>
     </div>
