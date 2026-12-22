@@ -401,7 +401,7 @@ export default function QuoteStepForm() {
                                 {[
                                   { key: "basic", label: "Basic cleanup", price: "Included", text: "Cords tied neatly. Still visible.", on: !tv.wireConcealment && !tv.cableCover, next: { wireConcealment: false, cableCover: false, outletDistance: null } },
                                   { key: "cover", label: "Cable cover", price: "Custom quote", text: "A slim cover on the wall hides the cords.", on: !tv.wireConcealment && tv.cableCover === true, next: { wireConcealment: false, cableCover: true, outletDistance: null } },
-                                  { key: "outlet", label: "Outlet behind the TV", price: tv.location === "fireplace" ? "Custom quote" : `+${formatPrice(pricingData.wireConcealment.standard.price)}`, text: "Power behind the TV. No cords hanging down.", on: tv.wireConcealment, next: { wireConcealment: true, cableCover: false } },
+                                  { key: "outlet", label: "Outlet behind the TV", price: tv.location === "fireplace" ? "Custom quote" : `${tv.wallType === "brick" ? "From " : "+"}${formatPrice(pricingData.wireConcealment.standard.price)}`, text: "Power behind the TV. No cords hanging down.", on: tv.wireConcealment, next: { wireConcealment: true, cableCover: false } },
                                 ].map((option) => (
                                   <SelectorButton key={option.key} selected={option.on} className="text-left" onClick={() => updateTv(tv.id, option.next)}>
                                     <div>{option.label}</div>
@@ -454,7 +454,7 @@ export default function QuoteStepForm() {
                                 onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, unmounting: !item.unmounting } : item)) }))}
                                 className="w-full text-left"
                               >
-                                Remove/unmount existing TV first (+{formatPrice(pricingData.tvMounting.unmount.price)})
+                                Take down the old TV first (+{formatPrice(pricingData.tvMounting.unmount.price)})
                               </SelectorButton>
                             </section>
                           </div>

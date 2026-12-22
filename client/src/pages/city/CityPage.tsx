@@ -19,9 +19,9 @@ const SERVICES = [
   { icon: Camera, label: "Security Cameras", price: "Custom quote", href: "/services/smart-home-installation" },
   { icon: Bell, label: "Smart Doorbell", price: "Custom quote", href: "/services/smart-home-installation" },
   { icon: Speaker, label: "Soundbar With TV Mounting", price: `+$${pricingData.soundSystem.soundbarWithTv.price}` },
-  { icon: Wrench, label: "AV Troubleshooting", price: "Custom quote" },
+  { icon: Wrench, label: "AV Troubleshooting", price: `from $${pricingData.otherServices.avTroubleshooting.price}` },
   { icon: Smartphone, label: "Device Setup", price: "Custom quote" },
-  { icon: Trash2, label: "TV Removal", price: `$${pricingData.otherServices.tvUnmounting.price} each`, href: "/services/tv-dismount-remount" },
+  { icon: Trash2, label: "TV Removal", price: `$${pricingData.otherServices.tvUnmounting.price} per TV, $100 visit minimum`, href: "/services/tv-dismount-remount" },
 ];
 
 const TRUST_POINTS = [

@@ -19,8 +19,8 @@ export interface CustomerQuoteView {
 }
 
 const FORBIDDEN_KEY = /(floor|cost|margin|premium|recommend|labor|owner|internal|override|reason|why|uncertain|material|hourly|profit|overhead|helper|fuel|vehicle|mpg|snapshot|config|hash|private|note$|flags?$)/i;
-// "notes" (customer-safe catalog notes) is allowed explicitly; everything else is checked by pattern.
-const ALLOWED_KEYS = new Set(["notes", "lines", "label", "detail", "amountCents", "subtotalCents", "totalCents", "version", "packageName", "requiresReview", "createdAt"]);
+// "notes" and "reviewReasons" (the same plain sentences the customer already sees on the quote page) are allowed explicitly; everything else is checked by pattern.
+const ALLOWED_KEYS = new Set(["notes", "lines", "label", "detail", "amountCents", "subtotalCents", "totalCents", "version", "packageName", "requiresReview", "reviewReasons", "createdAt"]);
 
 export class InternalDataLeakError extends Error {
   constructor(public readonly leakedKeys: string[]) {

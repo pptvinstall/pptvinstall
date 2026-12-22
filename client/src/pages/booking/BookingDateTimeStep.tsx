@@ -1,3 +1,4 @@
+import { estimateLabel } from "@/pages/booking/shared";
 import { format, isBefore, startOfDay } from "date-fns";
 import { ArrowLeft, CalendarDays, Check, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 
@@ -77,7 +78,7 @@ export default function BookingDateTimeStep({
       <div className="flex flex-wrap gap-3">
         <Badge className="border border-slate-200 bg-white px-3 py-1 text-slate-700" data-testid="job-length">Time set aside: up to {blockLabel(jobMinutes)}</Badge>
         <Badge className="border border-blue-200 bg-blue-50 px-3 py-1 text-blue-700"><ShieldCheck className="mr-2 h-3.5 w-3.5" />Same-day bookings require 2 hours notice</Badge>
-        {!isQuoteFlow && roughEstimate ? <Badge className="border border-slate-200 bg-white px-3 py-1 text-slate-700"><Sparkles className="mr-2 h-3.5 w-3.5" />Rough estimate: ${roughEstimate.low}–${roughEstimate.high}</Badge> : null}
+        {!isQuoteFlow && roughEstimate ? <Badge className="border border-slate-200 bg-white px-3 py-1 text-slate-700"><Sparkles className="mr-2 h-3.5 w-3.5" />Rough estimate: {estimateLabel(roughEstimate)}</Badge> : null}
       </div>
 
       {slotConflict ? <Alert className="border-amber-200 bg-amber-50 text-amber-900"><CalendarDays className="h-4 w-4" /><AlertTitle>Choose another time</AlertTitle><AlertDescription>{slotConflict}</AlertDescription></Alert> : null}

@@ -99,7 +99,9 @@ export default function QuoteResults() {
   const notesToCheck = [
     ...reviewFlags,
     ...(quote.followUp && quote.followUp !== OUTLET_DISTANCE_QUESTION ? [quote.followUp] : []),
-  ].filter((note) => note !== FAR_ZIP_NOTE);
+  ].filter((note) => note !== FAR_ZIP_NOTE
+    // The review box at the top already says this one.
+    && !(quote.requiresReview && /brick\/stone fireplace mounting starts at/.test(note)));
 
   return (
     <motion.div

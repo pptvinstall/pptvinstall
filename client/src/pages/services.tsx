@@ -83,16 +83,16 @@ const troubleshootingServices = [
   },
   {
     title: "TV Removal / Unmounting",
-    price: "$50 per TV ($100 visit minimum)",
+    price: `$${pricingData.otherServices.tvUnmounting.price} per TV ($100 visit minimum)`,
     description: "Moving or redecorating? We'll safely remove your wall-mounted TV and prep the space for storage or a future install.",
     icon: XCircle,
     features: [
       "Safe TV removal",
-      "Mount hardware removed",
-      "Mount removal and area left ready for your next step",
-      "Prep for new install or storage",
+      "Old mount removal can be added",
+      "Area left ready for your next step",
+      "Can be combined with a new install",
     ],
-    quoteOnly: false,
+    quoteOnly: true,
   },
 ];
 
@@ -272,7 +272,7 @@ export default function Services() {
                     ))}
                   </ul>
                   <Link href={service.quoteOnly ? "/quote" : "/booking"}>
-                    <Button variant="outline" className="w-full rounded-2xl border-amber-200 text-amber-700 hover:bg-amber-50">{service.quoteOnly ? "Get Custom Quote" : "Book This Service"}</Button>
+                    <Button variant="outline" className="w-full rounded-2xl border-amber-200 text-amber-700 hover:bg-amber-50">{service.quoteOnly ? "Get My Price" : "Book This Service"}</Button>
                   </Link>
                 </CardContent>
               </Card>
@@ -291,7 +291,7 @@ export default function Services() {
               </div>
               <h2 className="text-3xl font-bold">Need fireplace, brick, or wire concealment work?</h2>
               <p className="max-w-xl text-slate-300">
-                Use the quote tool for the fastest exact pricing before you book.
+                Get a price in the quote tool. If we need a photo first, we'll tell you.
               </p>
             </div>
             <Link href="/quote">

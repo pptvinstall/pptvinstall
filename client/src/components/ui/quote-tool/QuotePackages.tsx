@@ -11,8 +11,8 @@ import { useQuoteContext } from "@/components/ui/quote-tool/useQuoteState";
 // TVs the customer configured; totals are the exact sum of the listed lines. There are no
 // crossed-out prices and no invented savings. Shown only when there is a real choice to make.
 export default function QuotePackages() {
-  const { formState, quote, quoteSourceMode, applyPackage } = useQuoteContext();
-  const packages = useMemo(() => packagesForFormState(formState), [formState]);
+  const { formState, standaloneServices, promo, quote, quoteSourceMode, applyPackage } = useQuoteContext();
+  const packages = useMemo(() => packagesForFormState(formState, standaloneServices), [formState, standaloneServices]);
 
   if (quoteSourceMode !== "form" || !quote || packages.length < 2) return null;
 
@@ -49,6 +49,9 @@ export default function QuotePackages() {
               </div>
 
               <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">{formatPrice(pkg.totalCents / 100)}</p>
+              {promo?.status === "applied" ? (
+                <p className="mt-1 text-sm font-semibold text-green-700">{formatPrice(pkg.totalCents / 100 - promo.amount)} after your {formatPrice(promo.amount)} promo</p>
+              ) : null}
               <p className="mt-2 text-sm leading-6 text-slate-500">{pkg.summary}</p>
 
               {isMoveProject ? (

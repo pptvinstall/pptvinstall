@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
-import { directBookingNeedsQuote, ENTRY_CARDS, type EntryMode, type QuickDetails } from "@/pages/booking/shared";
+import { directBookingNeedsQuote, estimateLabel, ENTRY_CARDS, type EntryMode, type QuickDetails } from "@/pages/booking/shared";
 
 type Props = {
   isQuoteFlow: boolean;
@@ -79,7 +79,7 @@ export default function BookingEntryFlow({
               <Label>How many TVs?</Label>
               <div className="grid grid-cols-4 gap-3">
                 {[1, 2, 3, 4].map((count) => (
-                  <Button key={count} type="button" variant={quickDetails.tvCount === count ? "default" : "outline"} className="h-12 rounded-2xl" onClick={() => setQuickDetails((current) => ({ ...current, tvCount: count }))}>{count === 4 ? "4+" : count}</Button>
+                  <Button key={count} type="button" variant={quickDetails.tvCount === count ? "default" : "outline"} className="h-12 rounded-2xl" onClick={() => setQuickDetails((current) => ({ ...current, tvCount: count }))}>{count}</Button>
                 ))}
               </div>
             </div>
@@ -105,8 +105,8 @@ export default function BookingEntryFlow({
         ) : roughEstimate ? (
           <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-5">
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-blue-600">Rough estimate</p>
-            <p className="mt-2 text-2xl font-extrabold text-slate-900">${roughEstimate.low}–${roughEstimate.high}</p>
-            <p className="mt-2 text-sm text-slate-600">Based on what you selected, your estimate is shown as a range until we confirm the exact setup.</p>
+            <p className="mt-2 text-2xl font-extrabold text-slate-900">{estimateLabel(roughEstimate)}</p>
+            <p className="mt-2 text-sm text-slate-600">{roughEstimate.low === roughEstimate.high ? "Based on what you picked. We confirm it before work starts." : "The final price depends on your exact setup. We confirm it before work starts."}</p>
           </div>
         ) : null}
         <div className="mt-8 flex justify-end">
