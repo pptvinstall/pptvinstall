@@ -131,9 +131,9 @@ export const pricingData = {
   // Sound System Installation
   soundSystem: {
     soundbar: {
-      name: "Soundbar Installation & Setup",
+      name: "Soundbar Mounted to Your TV",
       price: 150,
-      description: "Professional soundbar mounting and audio setup with TV integration."
+      description: "We take the TV off its mount, attach your soundbar bracket to the TV, and put it back up."
     },
     surroundSound: {
       name: "5.1 Surround Sound Installation",

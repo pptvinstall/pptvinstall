@@ -26,7 +26,7 @@ export function estimateInstallTime(groups: Group[]): InstallTime | null {
         if (fireplace && /brick/i.test(group.subtitle ?? "")) add([15, 30]);
       } else if (/^non-drywall|^high-rise/i.test(name)) add([15, 30]);
       else if (/outlet behind tv/i.test(name)) add([30, 60]);
-      else if (/^soundbar mounting/i.test(name)) add([30, 45], qty);
+      else if (/^soundbar mount(ing|ed)/i.test(name)) add([15, 15], qty); // Owner, Dec 22, 2026: 15 minutes when already there.
       else if (/unmount|mount removal|wall-hardware removal|^previous-home/i.test(name)) add([15, 30], qty);
       else if (/custom quote|scope review|assessment required|teardown|two-location/i.test(name)) return null;
     }
@@ -39,6 +39,7 @@ export function estimateInstallTime(groups: Group[]): InstallTime | null {
 
 /** "60–90 minutes", or "2–3 hours" past two and a half hours. */
 export function installTimeLabel(time: InstallTime): string {
+  if (time.low === time.high && time.high <= 150) return `${time.high} minutes`;
   if (time.high <= 150) return `${time.low}–${time.high} minutes`;
   const low = Math.floor(time.low / 30) / 2;
   return `${low}–${Math.ceil(time.high / 30) / 2} hours`;

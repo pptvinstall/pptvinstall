@@ -115,6 +115,7 @@ export default function QuoteStepForm() {
     formState.cameras.length > 0 ||
     formState.doorbell ||
     formState.soundbar ||
+    Boolean(formState.soundbarWall) ||
     formState.surroundSound ||
     formState.floodlight ||
     formState.handymanMinutes > 0 ||
@@ -704,9 +705,14 @@ export default function QuoteStepForm() {
                     onClick={() => setFormState((current) => ({ ...current, doorbell: !current.doorbell }))}
                   />
                   <ToggleCard
-                    title={`Add soundbar setup (+${formatPrice(pricingData.soundSystem.soundbar.price)})`}
+                    title={`Soundbar attached to the TV (+${formatPrice(pricingData.soundSystem.soundbar.price)})`}
                     active={formState.soundbar}
-                    onClick={() => setFormState((current) => ({ ...current, soundbar: !current.soundbar }))}
+                    onClick={() => setFormState((current) => ({ ...current, soundbar: !current.soundbar, soundbarWall: false }))}
+                  />
+                  <ToggleCard
+                    title="Soundbar on the wall (custom quote)"
+                    active={Boolean(formState.soundbarWall)}
+                    onClick={() => setFormState((current) => ({ ...current, soundbarWall: !current.soundbarWall, soundbar: false }))}
                   />
                   <ToggleCard
                     title="Surround-sound request (scope review)"

@@ -58,6 +58,7 @@ export const publicQuoteFormSchema = z
     doorbell: z.boolean(),
     doorbellBrand: z.string().max(40).default(""),
     soundbar: z.boolean(),
+    soundbarWall: z.boolean().optional(),
     surroundSound: z.boolean(),
     floodlight: z.boolean(),
     handymanMinutes: z.number().int().min(0).max(600),
@@ -168,6 +169,7 @@ export function publicRequestToScope(req: Pick<PublicQuoteRequest, "form" | "sta
   });
   const extras: JobScope["extras"] = [];
   if (form.soundbar) extras.push({ kind: "soundbar", qty: 1 });
+  if (form.soundbarWall) extras.push({ kind: "custom", qty: 1, label: "Soundbar on the wall", customMinutes: 30 });
   if (form.doorbell) extras.push({ kind: "doorbell", qty: 1 });
   if (form.floodlight) extras.push({ kind: "floodlight", qty: 1 });
   if (form.cameras.length) extras.push({ kind: "camera", qty: Math.min(20, form.cameras.length) });
