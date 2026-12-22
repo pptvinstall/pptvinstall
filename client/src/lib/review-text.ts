@@ -5,12 +5,33 @@ import { GOOGLE_WRITE_REVIEW_URL } from "./business";
  * (Google does not allow either). Opens the owner's own Messages app; nothing sends itself.
  */
 export function reviewText(name: string): string {
-  const first = name.trim().split(/\s+/)[0] || "there";
-  return `Hey ${first}, it's Justin with Picture Perfect TV Install. Thanks for having me out! If you have a minute, a quick Google review really helps my small business: ${GOOGLE_WRITE_REVIEW_URL}`;
+  return `${greeting(name)}, it's Justin with Picture Perfect TV Install. Thanks for having me out! If you have a minute, a quick Google review really helps my small business: ${GOOGLE_WRITE_REVIEW_URL}`;
 }
+/**
+ * "Hey Pat", "Hey Ms. Thomas", or just "Hey" when the calendar title isn't really a name
+ * ("Alpharetta fireplace TV", "Shikiera's mom").
+ */
+export function greeting(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length || /\d|['’]s\b|\b(tvs?|mount\w*|install\w*|fireplace|outlets?|camera|swap|job|customer|client|repeat|booking)\b/i.test(name.replace(/^((mr|mrs|ms|dr)\.?\s+\S+).*/i, "$1"))) return "Hey";
+  const titled = /^(mr|mrs|ms|miss|dr|pastor)\.?$/i.test(words[0]) && words[1];
+  return `Hey ${titled ? `${words[0]} ${words[1]}` : words[0]}`;
+}
+
+/** Opens as a draft the owner sends. Never mentions where he is coming from. */
+export function onMyWayText(name: string, minutes: number, now: Date): string {
+  // Round to the next 5 minutes so the time reads like a person wrote it.
+  const at = new Date(Math.ceil((now.getTime() + minutes * 60_000) / 300_000) * 300_000);
+  const time = at.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
+  return `${greeting(name)}! It's Justin with Picture Perfect TV Install. I'm on my way, about ${minutes} minutes out. See you around ${time}!`;
+}
+
 /** Without a number, Messages opens with the text ready and the owner picks the person. */
 export function reviewHref(phone: string, name: string): string {
-  return smsHref(phone, reviewText(name)) ?? `sms:?&body=${encodeURIComponent(reviewText(name))}`;
+  return textHref(phone, reviewText(name));
+}
+export function textHref(phone: string, body: string): string {
+  return smsHref(phone, body) ?? `sms:?&body=${encodeURIComponent(body)}`;
 }
 export function smsHref(phone: string, body?: string): string | null {
   const digits = phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");

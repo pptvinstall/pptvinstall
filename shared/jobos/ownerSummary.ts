@@ -57,6 +57,8 @@ export interface OwnerMoneySummary {
   today: string;
   week: PeriodMoney;
   month: PeriodMoney;
+  /** This week and the three before it, newest first. */
+  recentWeeks: Array<{ range: PeriodRange; collectedCents: number; tipsCents: number }>;
   open: OpenInvoiceSummary;
   /** Keyed by booking id. Only bookings linked to a (non-synthetic) Job OS job appear. */
   bookings: Record<string, BookingReceiptState>;
@@ -167,6 +169,12 @@ export function buildOwnerMoneySummary(args: {
     today,
     week: periodMoney(weekRange(today), payments),
     month: periodMoney(monthRange(today), payments),
+    recentWeeks: [0, 1, 2, 3].map((back) => {
+      const current = weekRange(today);
+      const start = addDateKeyDays(current.start, -7 * back);
+      const { range, collectedCents, tipsCents } = periodMoney(back ? { start, end: addDateKeyDays(start, 6) } : current, payments);
+      return { range, collectedCents, tipsCents };
+    }),
     open,
     bookings,
     excluded: { syntheticJobs, voidInvoices, orphanPayments },
