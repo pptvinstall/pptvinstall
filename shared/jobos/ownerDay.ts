@@ -213,6 +213,24 @@ export function groupDay(items: DayItem[], now: Date): DayGroups {
   };
 }
 
+export interface MoneyAhead {
+  /** Done but not fully paid, most owed first. An unpriced one has cents null. */
+  owes: Array<{ key: string; name: string; dateKey: string; cents: number | null }>;
+  /** Jobs still to do, today through Sunday. Prices are plans, not income. */
+  booked: { count: number; cents: number; unpriced: number };
+}
+export function moneyAhead(items: DayItem[], now: Date): MoneyAhead {
+  const today = atlantaDateKey(now);
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const sunday = addDateKeyDays(today, (7 - weekday) % 7);
+  const owes = items
+    .filter((i) => i.done && i.money.state !== "paid" && i.dateKey <= today)
+    .map((i) => ({ key: i.key, name: i.name, dateKey: i.dateKey, cents: i.money.state === "none" ? i.priceCents : i.money.totalCents - i.money.paidCents }))
+    .sort((a, b) => (b.cents ?? 0) - (a.cents ?? 0));
+  const ahead = items.filter((i) => !i.done && i.dateKey >= today && i.dateKey <= sunday);
+  return { owes, booked: { count: ahead.length, cents: ahead.reduce((s, i) => s + (i.priceCents ?? 0), 0), unpriced: ahead.filter((i) => !i.priceCents).length } };
+}
+
 export function directionsUrl(address: string): string | null {
   return address ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}` : null;
 }

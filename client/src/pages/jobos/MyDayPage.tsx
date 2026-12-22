@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { Check, Loader2, MapPin, MessageSquare, Phone, Plus, Star } from "lucide-react";
+import { Car, Check, Loader2, MapPin, MessageSquare, Phone, Plus, Star } from "lucide-react";
 
 import AdminGate from "@/components/jobos/AdminGate";
 import { Field, Notice, Segmented, inputClass } from "@/components/jobos/controls";
 import { Button } from "@/components/ui/button";
 import { adminFetch, describeError, getAdminToken, money } from "@/lib/adminApi";
-import { dollarsToCents, reviewHref, smsHref } from "@/lib/review-text";
+import { dollarsToCents, onMyWayText, reviewHref, smsHref, textHref } from "@/lib/review-text";
 import { atlantaDateKey } from "@shared/atlantaTime";
-import { directionsUrl, groupDay, routeUrl, type DayItem } from "@shared/jobos/ownerDay";
+import { directionsUrl, groupDay, moneyAhead, routeUrl, type DayItem } from "@shared/jobos/ownerDay";
+import type { OwnerMoneySummary } from "@shared/jobos/ownerSummary";
 
 type Method = "cash" | "zelle" | "apple_pay" | "venmo" | "other";
 const METHODS: Array<{ value: Method | "not_yet"; label: string }> = [
@@ -34,11 +35,13 @@ export default function MyDayPage() {
 
 function MyDay() {
   const [items, setItems] = useState<DayItem[] | null>(null);
+  const [summary, setSummary] = useState<OwnerMoneySummary | null | "error">(null);
   const [calendar, setCalendar] = useState<"off" | "ok" | "error">("ok");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [form, setForm] = useState<DayItem | "new" | null>(null);
   const load = useCallback(async () => {
+    adminFetch<OwnerMoneySummary>("/owner-summary").then(setSummary, () => setSummary("error"));
     try {
       const day = await adminFetch<{ items: DayItem[]; calendar: "off" | "ok" | "error" }>("/day");
       setItems(day.items);
@@ -90,6 +93,7 @@ function MyDay() {
           <Section title="Tomorrow" count={groups.tomorrow.length}>
             {groups.tomorrow.length ? groups.tomorrow.map((i) => card(i)) : <Empty>Nothing yet.</Empty>}
           </Section>
+          <WeekMoney summary={summary} items={items ?? []} />
           {groups.followUp.length ? <Section title="Did these get done?" count={groups.followUp.length}>{groups.followUp.map((i) => card(i, true))}</Section> : null}
           {groups.unpaid.length ? <Section title="Did you get paid?" count={groups.unpaid.length}>{groups.unpaid.map((i) => card(i, true))}</Section> : null}
           {groups.later.length ? <Section title="Coming up" count={groups.later.length}>{groups.later.map((i) => card(i, true))}</Section> : null}
@@ -109,6 +113,41 @@ function MyDay() {
   );
 }
 
+function WeekMoney({ summary, items }: { summary: OwnerMoneySummary | null | "error"; items: DayItem[] }) {
+  const { owes, booked } = moneyAhead(items, new Date());
+  const week = summary && summary !== "error" ? summary.week : null;
+  const owedCents = owes.reduce((s, o) => s + (o.cents ?? 0), 0);
+  const tile = "rounded-xl bg-slate-50 p-3";
+  return (
+    <section aria-label="This week's money" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h2 className="text-lg font-bold text-slate-900">This week's money</h2>
+      {summary === "error" ? <Notice tone="warn">Couldn't load your payments just now. Refresh the page to try again.</Notice> : null}
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className={tile}><p className="text-xl font-extrabold text-green-700">{week ? money(week.collectedCents) : "—"}</p><p className="text-xs text-slate-600">Came in</p></div>
+        <div className={tile}><p className={`text-xl font-extrabold ${owedCents ? "text-amber-800" : "text-slate-900"}`}>{money(owedCents)}</p><p className="text-xs text-slate-600">Owed to you</p></div>
+        <div className={tile}><p className="text-xl font-extrabold text-slate-900">{money(booked.cents)}</p><p className="text-xs text-slate-600">Still booked</p></div>
+      </div>
+      <p className="text-sm text-slate-700">
+        {week?.tipsCents ? `Plus ${money(week.tipsCents)} in tips. ` : ""}
+        {booked.count ? `${booked.count} ${booked.count === 1 ? "job" : "jobs"} left through Sunday${booked.unpriced ? `, ${booked.unpriced} with no price yet` : ""}.` : "No jobs left through Sunday."}
+      </p>
+      {owes.length ? (
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">Who owes you</h3>
+          <ul className="divide-y divide-slate-100">{owes.map((o) => <li key={o.key} className="flex justify-between gap-3 py-2 text-sm"><span className="min-w-0 break-words">{o.name} <span className="text-slate-500">{dayLabel(o.dateKey)}</span></span><strong className="shrink-0">{o.cents === null ? "No price" : money(o.cents)}</strong></li>)}</ul>
+        </div>
+      ) : null}
+      {summary && summary !== "error" ? (
+        <details className="text-sm text-slate-700">
+          <summary className="min-h-[44px] cursor-pointer py-3 font-semibold">Last 4 weeks</summary>
+          <ul className="divide-y divide-slate-100">{summary.recentWeeks.map((w, n) => <li key={w.range.start} className="flex justify-between gap-3 py-2"><span>{n ? `Week of ${dayLabel(w.range.start)}` : "This week"}</span><strong>{money(w.collectedCents)}</strong></li>)}</ul>
+          <p className="py-2 text-xs text-slate-500">Weeks start Monday. Only counts payments you saved here or in Jobs. Tips are separate.</p>
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return <section className="space-y-3"><h2 className="text-lg font-bold text-slate-900">{title}{count ? ` (${count})` : ""}</h2>{children}</section>;
 }
@@ -118,6 +157,7 @@ function Empty({ children }: { children: ReactNode }) {
 
 function JobCard({ item, showDate, onEdit, onSaved }: { item: DayItem; showDate: boolean; onEdit: () => void; onSaved: (message: string) => Promise<void> }) {
   const [paying, setPaying] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [reviewOpened, setReviewOpened] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -167,6 +207,22 @@ function JobCard({ item, showDate, onEdit, onSaved }: { item: DayItem; showDate:
         <PaidForm item={item} onClose={() => setPaying(false)} onSaved={async (m) => { setPaying(false); await onSaved(m); }} />
       ) : (
         <div className="grid gap-2">
+          {!item.done && item.dateKey === atlantaDateKey() ? (leaving ? (
+            <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+              <p className="text-sm font-semibold text-slate-800">How far away are you?</p>
+              <div className="grid grid-cols-3 gap-2">
+                {[10, 15, 20, 30, 45, 60].map((minutes) => (
+                  <a key={minutes} className={linkButton} href={textHref(item.phone, onMyWayText(item.name, minutes, new Date()))} onClick={(e) => {
+                    // Work the arrival time out at the tap, not when the buttons were drawn.
+                    e.currentTarget.href = textHref(item.phone, onMyWayText(item.name, minutes, new Date()));
+                    setLeaving(false);
+                  }}>{minutes} min</a>
+                ))}
+              </div>
+              <p className="text-xs text-slate-600">{text ? "Opens a text with your arrival time. You hit send." : "Opens a text with your arrival time. Pick the customer, then hit send."}</p>
+              <button type="button" className="min-h-[44px] text-sm font-semibold text-slate-600 underline" onClick={() => setLeaving(false)}>Never mind</button>
+            </div>
+          ) : <button type="button" className={`${linkButton} w-full`} onClick={() => setLeaving(true)}><Car className="h-4 w-4" /> On my way</button>) : null}
           {item.money.state !== "paid" && !future ? <Button className="h-12 w-full" onClick={() => setPaying(true)}><Check className="h-4 w-4" /> {item.done || item.money.state !== "none" ? "Got paid" : "Job done"}</Button> : null}
           {item.done ? (
             <>
