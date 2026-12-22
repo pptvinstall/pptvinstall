@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { Car, Check, Loader2, MapPin, MessageSquare, Phone, Plus, Star } from "lucide-react";
+import { Car, Check, Loader2, MapPin, MessageSquare, Phone, Plus, Receipt, Star } from "lucide-react";
 
 import AdminGate from "@/components/jobos/AdminGate";
 import { Field, Notice, Segmented, inputClass } from "@/components/jobos/controls";
 import { Button } from "@/components/ui/button";
-import { adminFetch, describeError, getAdminToken, money } from "@/lib/adminApi";
-import { dollarsToCents, onMyWayText, reviewHref, smsHref, textHref } from "@/lib/review-text";
+import { adminDownload, adminFetch, adminFile, describeError, getAdminToken, money } from "@/lib/adminApi";
+import { dollarsToCents, onMyWayText, receiptText, reviewHref, smsHref, textHref } from "@/lib/review-text";
 import { atlantaDateKey } from "@shared/atlantaTime";
-import { directionsUrl, groupDay, moneyAhead, routeUrl, type DayItem } from "@shared/jobos/ownerDay";
+import { directionsUrl, groupDay, moneyAhead, routeUrl, type DayItem, type DayReceipt } from "@shared/jobos/ownerDay";
 import type { OwnerMoneySummary } from "@shared/jobos/ownerSummary";
 
 type Method = "cash" | "zelle" | "apple_pay" | "venmo" | "other";
@@ -224,6 +224,7 @@ function JobCard({ item, showDate, onEdit, onSaved }: { item: DayItem; showDate:
             </div>
           ) : <button type="button" className={`${linkButton} w-full`} onClick={() => setLeaving(true)}><Car className="h-4 w-4" /> On my way</button>) : null}
           {item.money.state !== "paid" && !future ? <Button className="h-12 w-full" onClick={() => setPaying(true)}><Check className="h-4 w-4" /> {item.done || item.money.state !== "none" ? "Got paid" : "Job done"}</Button> : null}
+          {item.money.receiptInvoiceId ? <ReceiptButton key={item.money.receiptInvoiceId} item={item} invoiceId={item.money.receiptInvoiceId} /> : null}
           {item.done ? (
             <>
               <a className={`${linkButton} w-full`} href={review} onClick={() => { setReviewOpened(true); void adminFetch("/day/review-asked", { method: "POST", body: item.target }).catch(() => undefined); }}>
@@ -242,6 +243,50 @@ function JobCard({ item, showDate, onEdit, onSaved }: { item: DayItem; showDate:
         </div>
       )}
     </article>
+  );
+}
+function ReceiptButton({ item, invoiceId }: { item: DayItem; invoiceId: string }) {
+  const [ready, setReady] = useState<{ facts: DayReceipt; file: File } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  // Load first, share on the next tap: iPhone only opens its share sheet straight from a tap.
+  async function prepare() {
+    setBusy(true);
+    setError("");
+    try {
+      const [facts, pdf] = await Promise.all([adminFetch<DayReceipt>(`/day/receipt/${invoiceId}`), adminFile(`/invoices/${invoiceId}/receipt.pdf`)]);
+      setReady({ facts, file: new File([pdf.blob], pdf.filename ?? `PPTVInstall-Receipt-${facts.number}.pdf`, { type: "application/pdf" }) });
+    } catch (e) { setError(describeError(e)); }
+    setBusy(false);
+  }
+  async function sharePdf(file: File) {
+    setNote("");
+    try {
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+      await adminDownload(`/invoices/${invoiceId}/receipt.pdf`, file.name);
+      setNote("Saved to your downloads. Attach it to a text or email.");
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) setNote("Couldn't open sharing. Use Text receipt instead.");
+    }
+  }
+  if (!ready) return (
+    <>
+      <button type="button" disabled={busy} className={`${linkButton} w-full`} onClick={() => void prepare()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Making receipt" /> : <Receipt className="h-4 w-4" />} Send receipt</button>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+    </>
+  );
+  const message = receiptText(item.name, ready.facts);
+  return (
+    <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+      <p className="break-words text-sm text-slate-700">{message}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <a className={linkButton} href={textHref(item.phone, message)}><MessageSquare className="h-4 w-4" /> Text receipt</a>
+        <button type="button" className={linkButton} onClick={() => void sharePdf(ready.file)}><Receipt className="h-4 w-4" /> Send PDF</button>
+      </div>
+      <p className="text-xs text-slate-600">{smsHref(item.phone) ? "Check it, then hit send." : "Pick the customer, then hit send."} Nothing goes out by itself.</p>
+      {note ? <p role="status" className="text-sm text-slate-700">{note}</p> : null}
+    </div>
   );
 }
 function Tag({ tone, children }: { tone: "good" | "warn"; children: ReactNode }) {

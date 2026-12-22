@@ -88,6 +88,16 @@ export interface DayMoney {
   state: "none" | "owed" | "partial" | "paid";
   totalCents: number;
   paidCents: number;
+  /** The one fully paid invoice a receipt can be made from. */
+  receiptInvoiceId?: string;
+}
+export interface DayReceipt {
+  number: string;
+  what: string;
+  totalCents: number;
+  tipCents: number;
+  methods: string[];
+  paidDate: string;
 }
 export interface DayItem {
   key: string;
@@ -131,7 +141,7 @@ function moneyFor(jobIds: string[], invoices: InvoiceRecord[]): DayMoney {
   const totalCents = live.reduce((s, i) => s + i.totalCents, 0);
   const paidCents = live.reduce((s, i) => s + i.paidCents, 0);
   const state = !live.length ? "none" : paidCents >= totalCents ? "paid" : paidCents > 0 ? "partial" : "owed";
-  return { state, totalCents, paidCents };
+  return { state, totalCents, paidCents, ...(state === "paid" && live.length === 1 ? { receiptInvoiceId: live[0].id } : {}) };
 }
 function bookingCents(value: DayBooking["pricingTotal"]): number | null {
   const n = Number(String(value ?? "").replace(/[^0-9.]/g, ""));

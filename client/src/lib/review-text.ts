@@ -1,3 +1,4 @@
+import type { DayReceipt } from "@shared/jobos/ownerDay";
 import { GOOGLE_WRITE_REVIEW_URL } from "./business";
 
 /**
@@ -16,6 +17,14 @@ export function greeting(name: string): string {
   if (!words.length || /\d|['’]s\b|\b(tvs?|mount\w*|install\w*|fireplace|outlets?|camera|swap|job|customer|client|repeat|booking)\b/i.test(name.replace(/^((mr|mrs|ms|dr)\.?\s+\S+).*/i, "$1"))) return "Hey";
   const titled = /^(mr|mrs|ms|miss|dr|pastor)\.?$/i.test(words[0]) && words[1];
   return `Hey ${titled ? `${words[0]} ${words[1]}` : words[0]}`;
+}
+
+/** A short receipt the owner sends from his own Messages app. */
+export function receiptText(name: string, r: DayReceipt): string {
+  const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
+  const day = new Date(`${r.paidDate}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+  const how = r.methods.filter((m) => m !== "Other").join(" and ");
+  return `${greeting(name)}! Here's your receipt from Picture Perfect TV Install. ${r.what}: ${usd(r.totalCents)}${r.tipCents ? `, plus a ${usd(r.tipCents)} tip` : ""}. Paid in full on ${day}${how ? ` by ${how}` : ""}. Receipt ${r.number}. Thank you!`;
 }
 
 /** Opens as a draft the owner sends. Never mentions where he is coming from. */
