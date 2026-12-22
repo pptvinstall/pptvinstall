@@ -1,3 +1,5 @@
+import { UNPRICED_LINE } from "./quote-request";
+
 /**
  * True when a booking request carries a quote that still needs a technical
  * check or a price. Such a quote can be sent to us, but never booked as final.
@@ -15,7 +17,7 @@ export function bookingNeedsReview(pricingBreakdown: unknown): boolean {
   const groups = Array.isArray(data.quoteGroups) ? data.quoteGroups : [];
   return groups.some((group: any) =>
     (Array.isArray(group?.items) ? group.items : []).some(
-      (item: any) => Number(item?.lineTotal) === 0 && /custom quote|scope review|assessment required|to confirm/i.test(String(item?.name ?? "")),
+      (item: any) => Number(item?.lineTotal) === 0 && UNPRICED_LINE.test(String(item?.name ?? "")),
     ),
   );
 }

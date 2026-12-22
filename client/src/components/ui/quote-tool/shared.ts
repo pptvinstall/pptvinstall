@@ -13,6 +13,7 @@ import {
 } from "@/lib/quote-calculator";
 import { getTravelContext } from "@/lib/travel-pricing";
 import { priceReasons } from "@/data/tv-prices";
+import { UNPRICED_LINE } from "@shared/quote-request";
 import type { WebsiteQuoteSnapshot } from "@shared/pricing/websiteSnapshot";
 
 export type QuoteMode = "form" | "text" | "voice";
@@ -72,7 +73,7 @@ export function quoteDisplayState(quote: Pick<DisplayQuote, "total" | "requiresR
 /** True when a line still needs a price, so the total is not the whole job. */
 export function quoteHasUnpricedLines(quote: Pick<DisplayQuote, "groups">): boolean {
   return quote.groups.some((group) =>
-    group.items.some((item) => item.lineTotal === 0 && /custom quote|scope review|assessment required|to confirm/i.test(item.name)),
+    group.items.some((item) => item.lineTotal === 0 && UNPRICED_LINE.test(item.name)),
   );
 }
 
@@ -711,6 +712,14 @@ export function buildAugmentedQuote(baseQuote: QuoteResult, standaloneServices: 
       lineTotal,
     });
     extraSubtotal += lineTotal;
+
+    // The same take-down can be picked on the TV and again under Extras. Both are kept, but the customer is asked to check.
+    const perTvTakeDowns = baseQuote.groups
+      .filter((group) => group.title.startsWith("TV "))
+      .reduce((count, group) => count + group.items.filter((item) => item.name === pricingData.tvMounting.unmount.name).length, 0);
+    if (perTvTakeDowns > 0) {
+      flags.push(`This quote has ${perTvTakeDowns + standaloneServices.sharedUnmountCount} TV take-downs: ${perTvTakeDowns} picked with a TV and ${standaloneServices.sharedUnmountCount} under Extras. If that's too many, tap Edit Quote and take one off.`);
+    }
   }
 
   // Owner rule S-9: enforce the $100 per-visit minimum on the final priced total.

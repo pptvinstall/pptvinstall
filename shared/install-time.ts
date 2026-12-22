@@ -26,6 +26,7 @@ export function estimateInstallTime(groups: Group[]): InstallTime | null {
         if (fireplace && /brick/i.test(group.subtitle ?? "")) add([15, 30]);
       } else if (/^non-drywall|^high-rise/i.test(name)) add([15, 30]);
       else if (/outlet behind tv/i.test(name)) add([30, 60]);
+      else if (/^soundbar mounting/i.test(name)) add([30, 45], qty);
       else if (/unmount|mount removal|wall-hardware removal|^previous-home/i.test(name)) add([15, 30], qty);
       else if (/custom quote|scope review|assessment required|teardown|two-location/i.test(name)) return null;
     }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 
 import { siteConfig } from "@/config/cms";
@@ -19,6 +19,7 @@ import {
   normalizeAiQuote,
   normalizeQuoteForDisplayTotals,
   quoteDisplayState,
+  quoteHasUnpricedLines,
   quoteNeedsOutletDistanceFollowUp,
   groupContextText,
   pendingQuoteStorageKey,
@@ -41,6 +42,7 @@ import {
   calculateQuote,
   createDefaultQuoteFormState,
   isOversizeTv,
+  quoteIsEmpty,
   type QuoteFormState,
 } from "@/lib/quote-calculator";
 import { getSeasonalTheme } from "@/lib/seasonal-theme";
@@ -148,7 +150,12 @@ export function useQuoteState() {
 
   // ── Quote ─────────────────────────────────────────────────────────────────
   const [quote, setQuote] = useState<DisplayQuote | null>(null);
-  const [error, setError] = useState("");
+  const [error, setErrorText] = useState("");
+  // The message sits above the form, so on a phone it is off screen when the button is tapped. Bring it into view every time.
+  const setError = useCallback((message: string) => {
+    setErrorText(message);
+    if (message) window.setTimeout(() => document.getElementById("quote-error")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  }, []);
   // Who decides the customer price: the browser catalog (legacy/shadow) or the server engine (dynamic, owner-enabled).
   const [priceSource, setPriceSource] = useState<PriceSource>("catalog");
   const [engineLive, setEngineLive] = useState<{ key: string; totalCents: number } | null>(null);
@@ -535,6 +542,10 @@ export function useQuoteState() {
       setZipError("Please enter a valid 5-digit ZIP code.");
       return;
     }
+    if (quoteIsEmpty(catalogLiveQuote)) {
+      setError("Pick at least one TV or service, then we can price it.");
+      return;
+    }
     // Issue #35 size gate: a 56"+ TV needs an explicit size-range answer
     // (a size range / not sure) or an exact size before a quote is built —
     // otherwise a 98" TV could sail through at the standard price.
@@ -828,7 +839,7 @@ export function useQuoteState() {
         quoteSummary: [quote.summary, contactSummary].filter(Boolean).join("\n\n"),
         zipCode: formState.zipCode || "N/A",
         // Issue #35 flag propagation: review state reaches the owner inquiry.
-        requiresReview: quote.requiresReview ?? false,
+        requiresReview: quoteDisplayState(quote) !== "firm",
         reviewReasons: quote.reviewReasons ?? [],
         flags: quote.flags,
         photos: quotePhotoAttachments(photos, quoteSourceMode === "form" ? photoTvIds : []),
@@ -855,7 +866,7 @@ export function useQuoteState() {
     const state = quoteDisplayState(quote);
     const lines = withPromoLine(quote.groups, promo).map((group) => `${group.title}: ${group.items.map((item) => item.name).join(", ")}`);
     const said = quoteSourceMode === "text" && cleanedTextInput ? `\nI wrote: ${cleanedTextInput.slice(0, 400)}` : "";
-    return `${state === "review-only" ? "Custom quote" : `Total: $${totalToPay}${state === "partial" ? " (needs your review)" : ""}`}\n${lines.join("\n")}${formState.zipCode ? `\nZIP ${formState.zipCode}` : ""}${said}${quoteLink ? `\n${quoteLink}` : ""}`;
+    return `${state === "review-only" ? "Custom quote" : quoteHasUnpricedLines(quote) ? `Priced so far: $${totalToPay} (some items still need a price)` : `Total: $${totalToPay}${state === "partial" ? " (needs your review)" : ""}`}\n${lines.join("\n")}${formState.zipCode ? `\nZIP ${formState.zipCode}` : ""}${said}${quoteLink ? `\n${quoteLink}` : ""}`;
   })();
   const digits = businessPhone.replace(/\D/g, "");
   const textUsHref = `sms:${digits}?&body=${encodeURIComponent(`Hi! I'd like this TV quote.\n${quoteMessage}`)}`;
