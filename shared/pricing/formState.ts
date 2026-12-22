@@ -28,6 +28,7 @@ function mapTv(tv: TVConfig): JobScope["tvs"][number] {
 export function formStateToScope(state: QuoteFormState): JobScope {
   const extras: JobScope["extras"] = [];
   if (state.soundbar) extras.push({ kind: "soundbar", qty: 1 });
+  if (state.soundbarWall) extras.push({ kind: "custom", qty: 1, label: "Soundbar on the wall", customMinutes: 30 });
   if (state.doorbell) extras.push({ kind: "doorbell", qty: 1 });
   if (state.floodlight) extras.push({ kind: "floodlight", qty: 1 });
   if (state.cameras.length) extras.push({ kind: "camera", qty: Math.min(20, state.cameras.length) });

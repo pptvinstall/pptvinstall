@@ -620,7 +620,11 @@ export function buildLocalQuoteSummary(quote: QuoteResult, state: QuoteFormState
   }
 
   if (state.soundbar) {
-    parts.push("soundbar setup");
+    parts.push("soundbar mounted to the TV");
+  }
+
+  if (state.soundbarWall) {
+    parts.push("soundbar on the wall");
   }
 
   if (state.surroundSound) {

@@ -107,7 +107,10 @@ export type QuoteFormState = {
   cameras: CameraConfig[];
   doorbell: boolean;
   doorbellBrand: string;
+  /** Soundbar attached to the TV: the TV comes off its mount, the bracket goes on, the TV goes back up. */
   soundbar: boolean;
+  /** Soundbar on its own wall bracket. A different job, with no owner-approved price yet. */
+  soundbarWall?: boolean;
   surroundSound: boolean;
   floodlight: boolean;
   handymanMinutes: number;
@@ -514,12 +517,22 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
   if (state.soundbar) {
     const soundbarPrice = pricingData.soundSystem.soundbar.price;
     sharedItems.push({
-      name: "Soundbar mounting and setup",
+      name: "Soundbar mounted to your TV",
       price: soundbarPrice,
       qty: 1,
       lineTotal: soundbarPrice,
     });
     positiveSubtotal += soundbarPrice;
+  }
+
+  if (state.soundbarWall) {
+    sharedItems.push({
+      name: "Soundbar on the wall — custom quote",
+      price: 0,
+      qty: 1,
+      lineTotal: 0,
+    });
+    flags.add("We'll confirm the price for a soundbar on its own wall mount. A photo of the wall and the soundbar helps.");
   }
 
   if (state.surroundSound) {
