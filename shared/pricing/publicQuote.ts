@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { calculateQuote, tvSizeReview, type QuoteFormState } from "../../client/src/lib/quote-calculator";
+import { calculateQuote, soundbarService, tvSizeReview, type QuoteFormState } from "../../client/src/lib/quote-calculator";
 import { buildAugmentedQuote, type StandaloneServices } from "../../client/src/components/ui/quote-tool/shared";
 import { toCents, type Cents } from "./money";
-import { parseJobScope, type JobContextInput, type JobScope } from "./scope";
+import { parseJobScope, SOUNDBAR_EXISTING_TV, SOUNDBAR_WALL, type JobContextInput, type JobScope } from "./scope";
 import type { WorkItemInput } from "./work";
 
 // The public /quote tool's inputs, validated, and the two prices that can be shown for them:
@@ -58,6 +58,7 @@ export const publicQuoteFormSchema = z
     doorbell: z.boolean(),
     doorbellBrand: z.string().max(40).default(""),
     soundbar: z.boolean(),
+    soundbarExistingTv: z.boolean().optional(),
     soundbarWall: z.boolean().optional(),
     surroundSound: z.boolean(),
     floodlight: z.boolean(),
@@ -168,8 +169,11 @@ export function publicRequestToScope(req: Pick<PublicQuoteRequest, "form" | "sta
     };
   });
   const extras: JobScope["extras"] = [];
-  if (form.soundbar) extras.push({ kind: "soundbar", qty: 1 });
-  if (form.soundbarWall) extras.push({ kind: "custom", qty: 1, label: "Soundbar on the wall", customMinutes: 30 });
+  const soundbar = soundbarService(form);
+  if (soundbar) {
+    const label = soundbar === "soundbarWall" ? SOUNDBAR_WALL : soundbar === "soundbarExistingTv" ? SOUNDBAR_EXISTING_TV : undefined;
+    extras.push({ kind: "soundbar", qty: 1, ...(label ? { label } : {}) });
+  }
   if (form.doorbell) extras.push({ kind: "doorbell", qty: 1 });
   if (form.floodlight) extras.push({ kind: "floodlight", qty: 1 });
   if (form.cameras.length) extras.push({ kind: "camera", qty: Math.min(20, form.cameras.length) });

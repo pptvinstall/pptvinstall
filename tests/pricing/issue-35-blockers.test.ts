@@ -195,11 +195,11 @@ test("blocker-4: display state — firm, partial, and review-only are distinct",
   assert.equal(quoteDisplayState(withDoorbell), "partial");
 });
 
-test("soundbar setup is a fixed $150, so a TV plus a soundbar shows a full total", () => {
+test("a soundbar on the TV being hung is $50; on its own it means a TV already up, $150", () => {
   const job = state([tv({ sizeChoice: "56-85", hasMount: false, mountType: "fullMotion" })]);
   assert.equal(calculateQuote(job).total, 180);
   const withSoundbar = calculateQuote({ ...job, soundbar: true });
-  assert.equal(withSoundbar.total, 330);
+  assert.equal(withSoundbar.total, 230);
   assert.equal(quoteDisplayState(withSoundbar), "firm");
   assert.equal(withSoundbar.flags.length, 0);
 

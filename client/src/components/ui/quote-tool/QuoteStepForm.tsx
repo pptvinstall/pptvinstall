@@ -17,6 +17,7 @@ import { formatPrice, pricingData } from "@/data/pricing-data";
 import {
   isOversizeTv,
   quoteIsEmpty,
+  soundbarService,
   tvPriceTier,
   type CameraConfig,
   type CameraType,
@@ -698,21 +699,38 @@ export default function QuoteStepForm() {
                   ) : null}
                 </div>
 
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-sm font-semibold text-slate-900">Soundbar: where is it going?</p>
+                  <p className="mt-1 text-sm text-slate-500">You bring the soundbar and its bracket.</p>
+                  <div className="mt-3 grid gap-2">
+                    {([
+                      ...(formState.tvs.length > 0 ? [["soundbarWithTv", "On the TV we're hanging"] as const] : []),
+                      ["soundbarExistingTv", "On a TV that's already up"] as const,
+                      ["soundbarWall", "On the wall"] as const,
+                    ]).map(([key, label]) => (
+                      <ToggleCard
+                        key={key}
+                        title={`${label} (+${formatPrice(pricingData.soundSystem[key].price)})`}
+                        active={soundbarService(formState) === key}
+                        onClick={() =>
+                          setFormState((current) => {
+                            const on = soundbarService(current) !== key;
+                            return { ...current, soundbar: on && key !== "soundbarWall", soundbarExistingTv: on && key === "soundbarExistingTv", soundbarWall: on && key === "soundbarWall" };
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                  {soundbarService(formState) === "soundbarExistingTv" ? (
+                    <p className="mt-2 text-sm text-slate-500">We take the TV down, put the bracket on it, and hang it back up.</p>
+                  ) : null}
+                </div>
+
                 <div className="grid grid-cols-2 gap-3 md:gap-4">
                   <ToggleCard
                     title="Add smart doorbell install (custom quote)"
                     active={formState.doorbell}
                     onClick={() => setFormState((current) => ({ ...current, doorbell: !current.doorbell }))}
-                  />
-                  <ToggleCard
-                    title={`Soundbar attached to the TV (+${formatPrice(pricingData.soundSystem.soundbar.price)})`}
-                    active={formState.soundbar}
-                    onClick={() => setFormState((current) => ({ ...current, soundbar: !current.soundbar, soundbarWall: false }))}
-                  />
-                  <ToggleCard
-                    title="Soundbar on the wall (custom quote)"
-                    active={Boolean(formState.soundbarWall)}
-                    onClick={() => setFormState((current) => ({ ...current, soundbarWall: !current.soundbarWall, soundbar: false }))}
                   />
                   <ToggleCard
                     title="Surround-sound request (scope review)"

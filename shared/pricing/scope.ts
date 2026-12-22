@@ -89,6 +89,10 @@ export const tvScopeSchema = z
     }
   });
 
+/** Labels that tell the soundbar jobs apart. A soundbar extra with no label goes on a TV in the same job. */
+export const SOUNDBAR_EXISTING_TV = "Soundbar on a TV that's already up";
+export const SOUNDBAR_WALL = "Soundbar on the wall";
+
 export const extraScopeSchema = z.object({
   kind: z.enum(EXTRA_KINDS),
   qty: z.number().int().min(1).max(20).default(1),

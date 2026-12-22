@@ -1,8 +1,8 @@
 import type { QuoteFormState, TVConfig } from "../../client/src/lib/quote-calculator";
-import { calculateQuote } from "../../client/src/lib/quote-calculator";
+import { calculateQuote, soundbarService } from "../../client/src/lib/quote-calculator";
 import { toCents, type Cents } from "./money";
 import { buildPackages, type CustomerPackage } from "./packages";
-import { parseJobScope, type JobScope } from "./scope";
+import { parseJobScope, SOUNDBAR_EXISTING_TV, SOUNDBAR_WALL, type JobScope } from "./scope";
 
 // Bridges the public QuoteTool's form state to the structured JobScope so packages and the
 // Job OS use one definition of "the work". Customer-safe: contains only what the customer typed.
@@ -27,8 +27,11 @@ function mapTv(tv: TVConfig): JobScope["tvs"][number] {
 
 export function formStateToScope(state: QuoteFormState): JobScope {
   const extras: JobScope["extras"] = [];
-  if (state.soundbar) extras.push({ kind: "soundbar", qty: 1 });
-  if (state.soundbarWall) extras.push({ kind: "custom", qty: 1, label: "Soundbar on the wall", customMinutes: 30 });
+  const soundbar = soundbarService(state);
+  if (soundbar) {
+    const label = soundbar === "soundbarWall" ? SOUNDBAR_WALL : soundbar === "soundbarExistingTv" ? SOUNDBAR_EXISTING_TV : undefined;
+    extras.push({ kind: "soundbar", qty: 1, ...(label ? { label } : {}) });
+  }
   if (state.doorbell) extras.push({ kind: "doorbell", qty: 1 });
   if (state.floodlight) extras.push({ kind: "floodlight", qty: 1 });
   if (state.cameras.length) extras.push({ kind: "camera", qty: Math.min(20, state.cameras.length) });

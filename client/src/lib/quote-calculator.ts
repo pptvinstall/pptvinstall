@@ -107,9 +107,11 @@ export type QuoteFormState = {
   cameras: CameraConfig[];
   doorbell: boolean;
   doorbellBrand: string;
-  /** Soundbar attached to the TV: the TV comes off its mount, the bracket goes on, the TV goes back up. */
+  /** Soundbar attached to a TV. See soundbarService for which price applies. */
   soundbar: boolean;
-  /** Soundbar on its own wall bracket. A different job, with no owner-approved price yet. */
+  /** That TV is already on the wall, so it has to come down and go back up. */
+  soundbarExistingTv?: boolean;
+  /** Soundbar on its own wall bracket instead. */
   soundbarWall?: boolean;
   surroundSound: boolean;
   floodlight: boolean;
@@ -285,6 +287,13 @@ export function calculateTroubleshootingTotal(minutes: number): number {
 
   const additionalHalfHours = Math.ceil((minutes - 60) / 30);
   return basePrice + additionalHalfHours * (pricingData.otherServices.avTroubleshooting.halfHourRate ?? 0);
+}
+
+/** Which soundbar job this is. With no TV to hang, a soundbar on a TV can only mean one that is already up. */
+export function soundbarService(state: Pick<QuoteFormState, "tvs" | "soundbar" | "soundbarExistingTv" | "soundbarWall">): "soundbarWithTv" | "soundbarExistingTv" | "soundbarWall" | null {
+  if (state.soundbarWall) return "soundbarWall";
+  if (!state.soundbar) return null;
+  return state.soundbarExistingTv || state.tvs.length === 0 ? "soundbarExistingTv" : "soundbarWithTv";
 }
 
 /** True when nothing was picked, so there is no job to quote. */
@@ -514,25 +523,17 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
     flags.add("Smart-home device work is custom-priced after the exact device and installation conditions are reviewed.");
   }
 
-  if (state.soundbar) {
-    const soundbarPrice = pricingData.soundSystem.soundbar.price;
-    sharedItems.push({
-      name: "Soundbar mounted to your TV",
-      price: soundbarPrice,
-      qty: 1,
-      lineTotal: soundbarPrice,
-    });
-    positiveSubtotal += soundbarPrice;
-  }
-
-  if (state.soundbarWall) {
-    sharedItems.push({
-      name: "Soundbar on the wall — custom quote",
-      price: 0,
-      qty: 1,
-      lineTotal: 0,
-    });
-    flags.add("We'll confirm the price for a soundbar on its own wall mount. A photo of the wall and the soundbar helps.");
+  const soundbar = soundbarService(state);
+  if (soundbar) {
+    const service = pricingData.soundSystem[soundbar];
+    sharedItems.push({ name: service.name, price: service.price, qty: 1, lineTotal: service.price });
+    positiveSubtotal += service.price;
+    if (soundbar === "soundbarWall") {
+      flags.add("The wall soundbar price is for drywall. For brick or stone, send us a photo first.");
+      if (state.tvs.some((tv) => tv.wallType === "brick")) {
+        reviewReasons.push("Soundbar on the wall: this quote has a brick or stone wall. We'll confirm the soundbar price after a photo.");
+      }
+    }
   }
 
   if (state.surroundSound) {

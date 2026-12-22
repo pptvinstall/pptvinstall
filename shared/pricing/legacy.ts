@@ -1,6 +1,6 @@
 import { calculateQuote, type QuoteFormState, type TVConfig, type CameraConfig } from "../../client/src/lib/quote-calculator";
 import { pricingData } from "../../client/src/data/pricing-data";
-import type { JobScope, TvScope } from "./scope";
+import { SOUNDBAR_EXISTING_TV, SOUNDBAR_WALL, type JobScope, type TvScope } from "./scope";
 import type { EconomicsConfig } from "./config";
 import type { WorkComputation } from "./workEngine";
 import { phasesOf } from "./work";
@@ -49,12 +49,17 @@ export function scopeToLegacyState(scope: JobScope, notes: string[] = []): Quote
   const cameras: CameraConfig[] = [];
   let doorbell = false;
   let soundbar = false;
+  let soundbarExistingTv = false;
+  let soundbarWall = false;
   let floodlight = false;
   let handymanMinutes = 0;
   for (const extra of scope.extras) {
     if (extra.kind === "camera") for (let i = 0; i < extra.qty; i++) cameras.push({ id: `cam-${cameras.length + 1}`, brand: "other", type: "wireless_smart", location: "outdoor" });
     else if (extra.kind === "doorbell") doorbell = true;
-    else if (extra.kind === "soundbar") soundbar = true;
+    else if (extra.kind === "soundbar") {
+      if (extra.label === SOUNDBAR_WALL) soundbarWall = true;
+      else { soundbar = true; soundbarExistingTv = extra.label === SOUNDBAR_EXISTING_TV; }
+    }
     else if (extra.kind === "floodlight") floodlight = true;
     else if (extra.kind === "av" || extra.kind === "specialty") handymanMinutes += 60;
     else notes.push(`${extra.label ?? extra.kind}: no catalog price (custom quote).`);
@@ -65,6 +70,8 @@ export function scopeToLegacyState(scope: JobScope, notes: string[] = []): Quote
     doorbell,
     doorbellBrand: "",
     soundbar,
+    soundbarExistingTv,
+    soundbarWall,
     surroundSound: false,
     floodlight,
     handymanMinutes,

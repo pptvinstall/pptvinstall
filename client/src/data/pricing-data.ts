@@ -130,10 +130,21 @@ export const pricingData = {
 
   // Sound System Installation
   soundSystem: {
-    soundbar: {
-      name: "Soundbar Mounted to Your TV",
+    // Priced by the work involved (Dec 22, 2026, checked against published Atlanta prices: see docs/COMPETITOR_PRICES.md).
+    soundbarWithTv: {
+      name: "Soundbar mounted to the TV we're hanging",
+      price: 50,
+      description: "The soundbar bracket goes on your TV before we hang it."
+    },
+    soundbarExistingTv: {
+      name: "Soundbar mounted to a TV that's already up",
       price: 150,
       description: "We take the TV off its mount, attach your soundbar bracket to the TV, and put it back up."
+    },
+    soundbarWall: {
+      name: "Soundbar mounted on the wall",
+      price: 50,
+      description: "Your soundbar on its own wall bracket, on drywall."
     },
     surroundSound: {
       name: "5.1 Surround Sound Installation",
