@@ -48,5 +48,6 @@ export const priceReasons = {
   masonry: "Brick and stone need special drilling, hardware and more time.",
   steelStud: "Steel studs need special anchors to hold the weight.",
   outlet: "We add power behind the TV so the cord doesn't hang down the wall.",
+  takeDown: "We take the TV down and the old mount off the wall. We don't patch the holes.",
   mount: "This is the mount itself. Mounts that move cost more because they have more parts.",
 } as const;

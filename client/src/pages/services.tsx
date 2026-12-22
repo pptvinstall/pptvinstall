@@ -88,8 +88,8 @@ const troubleshootingServices = [
     icon: XCircle,
     features: [
       "Safe TV removal",
-      "Old mount removal can be added",
-      "Area left ready for your next step",
+      "Old mount removal included",
+      "Hole patching not included",
       "Can be combined with a new install",
     ],
     quoteOnly: true,

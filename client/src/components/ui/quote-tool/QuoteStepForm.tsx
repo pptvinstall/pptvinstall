@@ -454,7 +454,7 @@ export default function QuoteStepForm() {
                                 onClick={() => setFormState((current) => ({ ...current, tvs: current.tvs.map((item) => (item.id === tv.id ? { ...item, unmounting: !item.unmounting } : item)) }))}
                                 className="w-full text-left"
                               >
-                                Take down the old TV first (+{formatPrice(pricingData.tvMounting.unmount.price)})
+                                Take down the old TV and mount first (+{formatPrice(pricingData.tvMounting.unmount.price)})
                               </SelectorButton>
                             </section>
                           </div>
@@ -562,7 +562,7 @@ export default function QuoteStepForm() {
 
                     <div>
                       <p className="text-sm font-semibold text-slate-900">TVs to take down at the previous home</p>
-                      <p className="mt-1 text-xs text-slate-500">{formatPrice(pricingData.tvMounting.unmount.price)} each.</p>
+                      <p className="mt-1 text-xs text-slate-500">{formatPrice(pricingData.tvMounting.unmount.price)} each, old mount included.</p>
                       <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-7">
                         {[0, 1, 2, 3, 4, 5, 6].map((count) => (
                           <SelectorButton key={count} selected={formState.moveProject.oldHomeTvUnmountCount === count} onClick={() => setFormState((current) => ({ ...current, moveProject: { ...current.moveProject, oldHomeTvUnmountCount: count } }))}>{count}</SelectorButton>
@@ -571,8 +571,8 @@ export default function QuoteStepForm() {
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">TV already down — remove mount / wall hardware only</p>
-                      <p className="mt-1 text-xs text-slate-500">{formatPrice(pricingData.moveProject.mountRemovalOnly.price)} each.</p>
+                      <p className="text-sm font-semibold text-slate-900">TV already down? Mounts to take off the wall</p>
+                      <p className="mt-1 text-xs text-slate-500">{formatPrice(pricingData.moveProject.mountRemovalOnly.price)} each. Don&apos;t count the TVs above.</p>
                       <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-7">
                         {[0, 1, 2, 3, 4, 5, 6].map((count) => (
                           <SelectorButton key={count} selected={formState.moveProject.oldHomeMountRemovalCount === count} onClick={() => setFormState((current) => ({ ...current, moveProject: { ...current.moveProject, oldHomeMountRemovalCount: count } }))}>{count}</SelectorButton>
@@ -746,7 +746,7 @@ export default function QuoteStepForm() {
 
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <p className="text-sm font-semibold text-slate-900">Unmount existing TV(s) before new install</p>
-                  <p className="mt-1 text-sm text-slate-500">{formatPrice(pricingData.tvMounting.unmount.price)} each. Use this for extra removals at the current job site; use the move section above for a previous home.</p>
+                  <p className="mt-1 text-sm text-slate-500">{formatPrice(pricingData.tvMounting.unmount.price)} each, old mount included. Use this for extra removals at the current job site; use the move section above for a previous home.</p>
                   <div className="mt-3 grid grid-cols-5 gap-2">
                     {[0, 1, 2, 3, 4].map((count) => (
                       <SelectorButton key={count} selected={standaloneServices.sharedUnmountCount === count} onClick={() => setStandaloneServices((current) => ({ ...current, sharedUnmountCount: count }))}>

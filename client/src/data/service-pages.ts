@@ -179,12 +179,13 @@ export const servicePages: ServicePageData[] = [
     priceNote: `TV removal is $${unmount} per TV, with a $${VISIT_MINIMUM} minimum per visit. Remounting on an existing mount with matching arms is $${remount}; a new mount install starts at $${standard}.`,
     included: [
       "TV taken down safely",
-      "Old mount removal can be added, and your quote shows it",
-      "Wall left ready for patching or your next step",
+      "Old mount taken off the wall, included in the price",
+      "Area cleaned up when we're done",
       "Remount at the new home on the same request when you need it",
       "Clear price for both stops before you book",
     ],
     goodToKnow: [
+      "We don't patch or paint the holes the old mount leaves.",
       "Two-location jobs are quoted together so you see one total.",
       TRAVEL,
       SCHEDULE,
@@ -192,7 +193,7 @@ export const servicePages: ServicePageData[] = [
     faq: [
       {
         question: "How much does it cost to take a TV off the wall?",
-        answer: `TV removal is $${unmount} per TV, with a $${VISIT_MINIMUM} minimum per visit, so a removal-only visit starts at $${VISIT_MINIMUM}. Taking the old mount off the wall can be added, and your quote shows it as its own line.`,
+        answer: `TV removal is $${unmount} per TV, with a $${VISIT_MINIMUM} minimum per visit, so a removal-only visit starts at $${VISIT_MINIMUM}. That includes taking the old mount off the wall.`,
       },
       {
         question: "Can you mount it again at my new place?",
