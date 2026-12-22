@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { buildAugmentedQuote, buildDisplayFlags, createDefaultStandaloneServices, quoteDisplayState, quoteHasUnpricedLines } from "../../client/src/components/ui/quote-tool/shared";
+import { buildAugmentedQuote, buildDisplayFlags, createDefaultStandaloneServices, lineReason, quoteDisplayState, quoteHasUnpricedLines } from "../../client/src/components/ui/quote-tool/shared";
 import { calculateQuote, createDefaultQuoteFormState, createDefaultTVConfig, type TVConfig } from "../../client/src/lib/quote-calculator";
 import { calculateRoughEstimate, createInitialQuickDetails, directBookingNeedsQuote, estimateLabel } from "../../client/src/pages/booking/shared";
 import { bookingNeedsReview } from "../../shared/booking-review";
@@ -76,4 +76,14 @@ test("a brick fireplace note stays about the brick, and hidden wires get their o
 test("pages agree on hours, and take-downs go to the quote tool because quick booking can't book them", () => {
   for (const file of ["faq.ts", "service-pages.ts", "city-pages.ts"]) assert.doesNotMatch(readFileSync(`client/src/data/${file}`, "utf8"), /after 5:30/);
   assert.match(readFileSync("client/src/pages/services.tsx", "utf8"), /TV Removal[\s\S]*quoteOnly: true,\n  },\n\];/);
+});
+
+test("taking down a TV includes the old mount, and nothing promises hole patching", () => {
+  for (const file of ["client/src/data/faq.ts", "client/src/data/service-pages.ts", "client/src/pages/services.tsx", "client/src/data/pricing-data.ts", "client/src/data/city-pages.ts"]) {
+    const text = readFileSync(file, "utf8");
+    assert.doesNotMatch(text, /can also patch|ready for patching|mount removal can be added|mount off the wall can be added/i, file);
+  }
+  for (const name of ["TV Unmounting", "TV Unmounting / Removal", "Unmount existing TV(s) before install", "Previous-home TV unmounting"]) {
+    assert.match(lineReason(name) ?? "", /old mount off the wall\. We don't patch/, name);
+  }
 });

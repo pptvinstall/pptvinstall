@@ -40,7 +40,7 @@ export const faqs = [
     category: "AV Help & Troubleshooting",
     items: [
       { q: "Do you help with TVs that are already mounted but having issues?", a: "Yes. A service visit starts at $100 for things like remotes, HDMI, sound or streaming. Bigger problems get a custom quote before we come out." },
-      { q: "Can you just remove/unmount my TV without reinstalling it?", a: "Absolutely. TV unmounting is $50 per TV, with a $100 minimum per visit — so a standalone removal visit starts at $100. We'll safely remove it from the wall. We can also patch the mount holes — just mention it when you book." },
+      { q: "Can you just remove/unmount my TV without reinstalling it?", a: "Absolutely. TV unmounting is $50 per TV, with a $100 minimum per visit — so a standalone removal visit starts at $100. That includes taking the old mount off the wall. We don't patch the holes." },
       { q: "Do you set up new smart TVs or streaming devices?", a: "Yes. Smart TV setup, streaming apps, Alexa or Google Home and Wi-Fi are custom quotes. Tell us what you have and we'll send you a price." },
       { q: "What if I just need someone to figure out why my sound isn't working?", a: "That's a service visit, starting at $100. Tell us what's happening first. If it sounds bigger than a simple fix, we'll quote it before we come out." },
     ],

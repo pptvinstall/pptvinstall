@@ -33,7 +33,7 @@ export const pricingData = {
     unmount: {
       name: "TV Unmounting",
       price: 50,
-      description: "Removing a mounted TV from the wall."
+      description: "Taking a TV and its old mount off the wall. Patching the holes is not included."
     }
   },
 
@@ -215,7 +215,7 @@ export const pricingData = {
     tvUnmounting: {
       name: "TV Unmounting / Removal",
       price: 50,
-      description: "Safe removal of an existing wall-mounted TV. Per TV.",
+      description: "We take the TV and its old mount off the wall. We don't patch the holes.",
     },
     avTroubleshooting: {
       name: "AV Troubleshooting",

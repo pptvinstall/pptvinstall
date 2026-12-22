@@ -91,6 +91,7 @@ export function lineReason(name: string): string | null {
   if (/^non-drywall/i.test(name)) return priceReasons.masonry;
   if (/^high-rise/i.test(name)) return priceReasons.steelStud;
   if (/^outlet behind tv/i.test(name)) return priceReasons.outlet;
+  if (/^(tv unmounting|unmount existing tv|previous-home tv unmounting)/i.test(name)) return priceReasons.takeDown;
   if (/^heavy-duty mount/i.test(name)) return "A stronger mount for a big, heavy TV. We match it to your TV's weight.";
   if (/^(fixed|tilting|full motion) mount/i.test(name)) return priceReasons.mount;
   return null;
