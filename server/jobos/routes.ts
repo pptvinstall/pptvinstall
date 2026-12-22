@@ -171,6 +171,7 @@ export function registerJobOsRoutes(app: Express, deps: JobOsRouteDeps) {
     await requireBooking(req.body?.target);
     res.json(await service.settleDayJob(req.body, req.body?.target?.calendarUid ? (await readCalendar()).jobs : []));
   }));
+  app.get(`${A}/day/receipt/:id`, wrap(async (req, res) => res.set("Cache-Control", "no-store").json(await service.dayReceipt(idParam(req)))));
   app.post(`${A}/day/review-asked`, wrap(async (req, res) => {
     await requireBooking(req.body);
     res.json(await service.markReviewAsked(req.body));

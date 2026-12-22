@@ -60,7 +60,7 @@ import { addDays, assertDocumentSafe, buildEstimateDocument, buildInvoiceDocumen
 import { buildOwnerMoneySummary, type OwnerMoneySummary } from "@shared/jobos/ownerSummary";
 import { atlantaDateKey } from "@shared/atlantaTime";
 import type { CalendarJob } from "@shared/jobos/calendarJobs";
-import { buildDayItems, dayJobSchema, dayMeta, dayTargetSchema, instantFor, settleSchema, undoSchema, withDayMeta, type DayBooking, type DayTarget } from "@shared/jobos/ownerDay";
+import { buildDayItems, dayJobSchema, dayMeta, dayTargetSchema, instantFor, settleSchema, undoSchema, withDayMeta, type DayBooking, type DayReceipt, type DayTarget } from "@shared/jobos/ownerDay";
 import { MEDIA_HINTS, type JobContact, type InvoiceRecord, type JobRecord, type MediaRecord, type QuoteRecord, type QuoteVersionRecord, type ShadowSampleRecord, type ShadowSampleSummary, type StoredConfig } from "@shared/jobos/types";
 import { buildUnifiedProposal, combineIntakeText, proposalToScope, reviewDecisionsSchema, type ImageAnalysisResult, type ImageObservation, type UnifiedProposal } from "@shared/jobos/unifiedIntake";
 import type { AiScopeIntake } from "@shared/jobos/intake";
@@ -645,6 +645,20 @@ export class JobOsService {
     } finally {
       this.settling.delete(lock);
     }
+  }
+
+  /** Short facts for a receipt text. Same source and same paid-in-full rule as the PDF receipt. */
+  async dayReceipt(invoiceId: string): Promise<DayReceipt> {
+    const doc = await this.receiptDocument(invoiceId);
+    const payments = await this.store.listPayments(invoiceId);
+    return {
+      number: doc.number,
+      what: doc.lines.length === 1 ? doc.lines[0].description : doc.jobTitle,
+      totalCents: doc.totalCents,
+      tipCents: payments.reduce((s, p) => s + p.tipCents, 0),
+      methods: Array.from(new Set(doc.payments.map((p) => p.method))),
+      paidDate: doc.paidDate ?? doc.issuedDate,
+    };
   }
 
   /** Remembers that the owner opened the review text, so nobody gets asked twice by accident. */

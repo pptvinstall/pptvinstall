@@ -101,7 +101,7 @@ export function adminUpload<T>(path: string, file: Blob, onProgress?: (fraction:
   });
 }
 
-async function adminFile(path: string): Promise<{ blob: Blob; filename: string | null }> {
+export async function adminFile(path: string): Promise<{ blob: Blob; filename: string | null }> {
   let res: Response;
   try {
     res = await fetch(`/api/admin/job-os${path}`, { headers: { "x-admin-token": getAdminToken() } });
