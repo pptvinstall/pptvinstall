@@ -190,9 +190,22 @@ test("blocker-4: display state — firm, partial, and review-only are distinct",
 
   // A priced TV plus an unpriced custom-quote extra is partial even without
   // an explicit review gate.
-  const withSoundbar = calculateQuote({ ...state([tv({ sizeChoice: "56-85" })]), soundbar: true });
-  assert.ok(withSoundbar.total > 0);
-  assert.equal(quoteDisplayState(withSoundbar), "partial");
+  const withDoorbell = calculateQuote({ ...state([tv({ sizeChoice: "56-85" })]), doorbell: true });
+  assert.ok(withDoorbell.total > 0);
+  assert.equal(quoteDisplayState(withDoorbell), "partial");
+});
+
+test("soundbar setup is a fixed $150, so a TV plus a soundbar shows a full total", () => {
+  const job = state([tv({ sizeChoice: "56-85", hasMount: false, mountType: "fullMotion" })]);
+  assert.equal(calculateQuote(job).total, 180);
+  const withSoundbar = calculateQuote({ ...job, soundbar: true });
+  assert.equal(withSoundbar.total, 330);
+  assert.equal(quoteDisplayState(withSoundbar), "firm");
+  assert.equal(withSoundbar.flags.length, 0);
+
+  const soundbarOnly = calculateQuote({ ...state([]), soundbar: true });
+  assert.equal(soundbarOnly.total, 150);
+  assert.equal(quoteDisplayState(soundbarOnly), "firm");
 });
 
 test("blocker-4: masonry fireplace keeps its $200 start and review state end-to-end", () => {

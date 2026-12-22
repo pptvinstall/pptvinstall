@@ -701,7 +701,7 @@ export default function QuoteStepForm() {
                     onClick={() => setFormState((current) => ({ ...current, doorbell: !current.doorbell }))}
                   />
                   <ToggleCard
-                    title="Add soundbar setup (custom quote)"
+                    title={`Add soundbar setup (+${formatPrice(pricingData.soundSystem.soundbar.price)})`}
                     active={formState.soundbar}
                     onClick={() => setFormState((current) => ({ ...current, soundbar: !current.soundbar }))}
                   />
