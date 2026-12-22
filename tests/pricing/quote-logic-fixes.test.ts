@@ -5,7 +5,9 @@ import { calculateQuote, createDefaultQuoteFormState, createDefaultTVConfig } fr
 import { quoteIsEmpty } from "../../client/src/lib/quote-calculator";
 import { estimateInstallTime, installTimeLabel } from "../../shared/install-time";
 import { decodeQuote, encodeQuote } from "../../client/src/lib/saved-quote";
-import { bookingNeedsReview } from "../../shared/booking-review";
+import { packagesForFormState } from "../../shared/pricing/formState";
+import { publicQuoteRequestSchema, publicRequestToScope } from "../../shared/pricing/publicQuote";
+import { scopeToLegacyState } from "../../shared/pricing/legacy";
 import { blockMinutesFor } from "../../shared/schedule";
 import { quoteRequestItemsText, quoteRequestNeedsPrice, quoteRequestPrice } from "../../shared/quote-request";
 
@@ -61,17 +63,33 @@ test("the owner email says when part of a job has no price yet", () => {
   assert.match(quoteRequestItemsText(firm), /Standard TV Mounting: \$100/);
 });
 
-test("a soundbar on the TV is $150; a soundbar on the wall is a different job with no price yet", () => {
-  const onTv = calculateQuote({ ...form, soundbar: true });
-  assert.equal(onTv.total, 250);
-  assert.ok(onTv.groups.flatMap((g) => g.items).some((i) => i.name === "Soundbar mounted to your TV" && i.lineTotal === 150));
-  const onWall = buildAugmentedQuote(calculateQuote({ ...form, soundbarWall: true }), none);
-  assert.equal(onWall.total, 100);
-  assert.equal(quoteDisplayState(onWall), "partial");
-  assert.equal(estimateInstallTime(onWall.groups), null);
-  assert.equal(bookingNeedsReview(JSON.stringify({ source: "quote_generated", quoteGroups: onWall.groups })), true);
-  const saved = decodeQuote(`#q=${encodeQuote({ form: { ...form, soundbarWall: true }, standalone: none })}`);
-  assert.equal(saved?.form.soundbarWall, true, "a saved link keeps the wall choice");
+test("soundbar price follows the work: on the TV we hang, on a TV already up, or on the wall", () => {
+  const price = (change: object) => {
+    const quote = buildAugmentedQuote(calculateQuote({ ...form, ...change }), none);
+    return { total: quote.total, state: quoteDisplayState(quote), time: estimateInstallTime(quote.groups) };
+  };
+  assert.deepEqual(price({ soundbar: true }), { total: 150, state: "firm", time: { low: 75, high: 105 } });
+  assert.deepEqual(price({ soundbar: true, soundbarExistingTv: true }), { total: 250, state: "firm", time: { low: 75, high: 105 } });
+  assert.deepEqual(price({ soundbarWall: true }), { total: 150, state: "firm", time: { low: 75, high: 120 } });
+  // On its own, nothing goes under the $100 visit minimum.
+  assert.equal(price({ tvs: [], soundbar: true }).total, 150);
+  assert.equal(price({ tvs: [], soundbarWall: true }).total, 100);
+  // Brick or stone is never booked as a final price for a wall soundbar.
+  assert.equal(price({ tvs: [{ ...tv, wallType: "brick" }], soundbarWall: true }).state, "partial");
+});
+
+test("every soundbar choice keeps its price through packages, the server and saved links", () => {
+  for (const change of [{ soundbar: true }, { soundbar: true, soundbarExistingTv: true }, { soundbarWall: true }]) {
+    const picked = { ...form, ...change };
+    const total = calculateQuote(picked).total;
+    const essential = packagesForFormState(picked).find((pkg) => pkg.id === "essential")!;
+    assert.equal(essential.totalCents, total * 100, JSON.stringify(change));
+    const { notes: _notes, ...sent } = picked;
+    const request = publicQuoteRequestSchema.parse({ form: sent, standalone: none });
+    assert.equal(calculateQuote(request.form as typeof picked).total, total);
+    assert.equal(calculateQuote(scopeToLegacyState(publicRequestToScope(request))).total, total);
+    assert.equal(calculateQuote(decodeQuote(`#q=${encodeQuote({ form: picked, standalone: none })}`)!.form).total, total);
+  }
 });
 
 test("time for a single fixed number reads '15 minutes', and old saved lines are still timed", () => {

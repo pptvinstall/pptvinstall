@@ -2,6 +2,7 @@ import { formatPrice, pricingData } from "@/data/pricing-data";
 import {
   createDefaultCameraConfig,
   createDefaultTVConfig,
+  soundbarService,
   type CameraConfig,
   type MountType,
   type QuoteFormState,
@@ -619,12 +620,9 @@ export function buildLocalQuoteSummary(quote: QuoteResult, state: QuoteFormState
     parts.push("doorbell install");
   }
 
-  if (state.soundbar) {
-    parts.push("soundbar mounted to the TV");
-  }
-
-  if (state.soundbarWall) {
-    parts.push("soundbar on the wall");
+  const soundbar = soundbarService(state);
+  if (soundbar) {
+    parts.push(soundbar === "soundbarWall" ? "a soundbar on the wall" : soundbar === "soundbarExistingTv" ? "a soundbar on a TV that's already up" : "a soundbar on the TV");
   }
 
   if (state.surroundSound) {
