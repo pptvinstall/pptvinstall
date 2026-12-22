@@ -125,7 +125,8 @@ test("config diff lists changed leaf paths", () => {
 
 test("requiresReview is set for unknown walls and custom-quote items", () => {
   assert.equal(compose(undefined, scope([tv({ wall: "unknown" })])).requiresReview, true);
-  assert.equal(compose(undefined, scope([tv()], { extras: [{ kind: "soundbar", qty: 1 }] })).requiresReview, true);
+  assert.equal(compose(undefined, scope([tv()], { extras: [{ kind: "doorbell", qty: 1 }] })).requiresReview, true);
+  assert.equal(compose(undefined, scope([tv()], { extras: [{ kind: "soundbar", qty: 1 }] })).requiresReview, false, "soundbar setup has a fixed price");
   assert.equal(compose().requiresReview, false, "a fully specified standard job needs no review");
 });
 

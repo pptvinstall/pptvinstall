@@ -507,13 +507,14 @@ export function calculateQuote(state: QuoteFormState): QuoteResult {
   }
 
   if (state.soundbar) {
+    const soundbarPrice = pricingData.soundSystem.soundbar.price;
     sharedItems.push({
-      name: "Soundbar mounting / setup — custom quote",
-      price: 0,
+      name: "Soundbar mounting and setup",
+      price: soundbarPrice,
       qty: 1,
-      lineTotal: 0,
+      lineTotal: soundbarPrice,
     });
-    flags.add("Soundbar work is custom-priced after placement, wall type, and cable/device scope are confirmed.");
+    positiveSubtotal += soundbarPrice;
   }
 
   if (state.surroundSound) {

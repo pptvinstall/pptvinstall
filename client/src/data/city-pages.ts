@@ -102,7 +102,7 @@ export const cityPages: CityPageData[] = [
     headline: "TV Mounting & Smart Home Installation in Alpharetta, GA",
     subheadline: "Professional TV mounting for Alpharetta homes — evenings and weekends.",
     areaBlurb:
-      "Alpharetta's newer subdivisions and tech-corridor townhomes are a strong fit for TV mounting and outlet-behind-TV work. Select smart-home and soundbar requests are reviewed individually and custom-quoted.",
+      "Alpharetta's newer subdivisions and tech-corridor townhomes are a strong fit for TV mounting and outlet-behind-TV work. Select smart-home requests are reviewed individually and custom-quoted.",
     neighborhoods: ["Downtown Alpharetta", "Avalon", "Windward", "Milton", "Providence"],
     zipCodes: ["30004", "30005", "30009", "30022"],
     faq: [

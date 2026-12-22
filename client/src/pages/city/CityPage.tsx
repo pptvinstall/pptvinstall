@@ -18,7 +18,7 @@ const SERVICES = [
   { icon: Plug, label: "Outlet Behind TV", price: `$${pricingData.wireConcealment.standard.price}`, href: "/services/outlet-behind-tv" },
   { icon: Camera, label: "Security Cameras", price: "Custom quote", href: "/services/smart-home-installation" },
   { icon: Bell, label: "Smart Doorbell", price: "Custom quote", href: "/services/smart-home-installation" },
-  { icon: Speaker, label: "Soundbar Setup", price: "Custom quote" },
+  { icon: Speaker, label: "Soundbar Setup", price: `$${pricingData.soundSystem.soundbar.price}` },
   { icon: Wrench, label: "AV Troubleshooting", price: "Custom quote" },
   { icon: Smartphone, label: "Device Setup", price: "Custom quote" },
   { icon: Trash2, label: "TV Removal", price: `$${pricingData.otherServices.tvUnmounting.price} each`, href: "/services/tv-dismount-remount" },

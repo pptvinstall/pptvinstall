@@ -96,8 +96,8 @@ test("unmount, mount removal and remount add labor; catalog unmount $50, remount
 });
 
 test("extras add labor and flag custom quotes; catalog does not invent prices", () => {
-  const r = price(scope([tv()], { extras: [{ kind: "soundbar", qty: 1 }, { kind: "shelf", qty: 1 }] }));
-  assert.ok(r.labor.tasks.some((t) => t.key.includes("soundbar")));
+  const r = price(scope([tv()], { extras: [{ kind: "doorbell", qty: 1 }, { kind: "shelf", qty: 1 }] }));
+  assert.ok(r.labor.tasks.some((t) => t.key.includes("doorbell")));
   assert.ok(r.legacy.customQuoteItems.length >= 2);
   assert.equal(r.legacy.totalCents, 10_000, "custom items add $0 to the catalog total");
   assert.ok(r.flags.some((f) => /cannot price/i.test(f)));
