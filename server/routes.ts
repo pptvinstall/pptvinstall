@@ -3,7 +3,7 @@ import { validPhotoReviewRequest } from "@shared/photo-review-request";
 import { quotePhotos } from "./services/quotePhotos";
 import { blockedStarts, LEGACY_BLOCK_MINUTES, needsSecondInstaller, savedBlockMinutes, stampSchedule, startFits, startsForDate } from "@shared/schedule";
 import { bookingNeedsReview, promoAppliedTwice } from "@shared/booking-review";
-import { signedDollars } from "@shared/signed-dollars";
+import { quoteRequestItemsText, quoteRequestNeedsPrice, quoteRequestPrice } from "@shared/quote-request";
 import type { Express, NextFunction, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { timingSafeEqual } from "crypto";
@@ -568,20 +568,21 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       return res.status(400).json({ success: false, error: "Add your name, phone, ZIP, installation details and at least one photo." });
     }
 
-    const itemsList = (photoFirst ? [] : quoteItems ?? [])
-      .map((item) => `  • ${item.name ?? "Service"}: ${signedDollars(Number(item.price ?? 0) * Number(item.qty ?? 1))}`)
-      .join("\n");
+    const items = photoFirst ? [] : quoteItems ?? [];
+    const itemsList = quoteRequestItemsText(items);
+    const unpriced = quoteRequestNeedsPrice(items);
+    const price = quoteRequestPrice(quoteTotal ?? 0, items);
 
     // Attachments always require owner review, even when a catalog estimate is available.
-    const needsReview = photoFirst || hasPhotos || requiresReview;
+    const needsReview = photoFirst || hasPhotos || requiresReview || unpriced;
     const reviewBlock = needsReview
-      ? `\nREVIEW REQUIRED before a final price:\n${(Array.isArray(reviewReasons) ? reviewReasons : []).map((r) => `  • ${r}`).join("\n")}\n${photoFirst ? "No price has been calculated." : "Total above is an estimate for review only."}\n`
+      ? `\nREVIEW REQUIRED before a final price:\n${[...(Array.isArray(reviewReasons) ? reviewReasons : []), ...(unpriced ? ["Some items have no price yet. Look for NEEDS A PRICE below."] : [])].map((r) => `  • ${r}`).join("\n")}\n${photoFirst ? "No price has been calculated." : "Total above is an estimate for review only."}\n`
       : "";
     const flagsBlock = Array.isArray(flags) && flags.length ? `\nFlags:\n${flags.map((f) => `  • ${f}`).join("\n")}\n` : "";
     const ownerMessage =
       `NEW ${photoFirst ? "PHOTO QUOTE" : "QUOTE"} REQUEST\n` +
       `Customer: ${name}\nPhone: ${phone}\nZip: ${zipCode ?? "N/A"}\n` +
-      (photoFirst ? "Price: Awaiting review\n" : `Total: $${quoteTotal}\n`) +
+      (photoFirst ? "Price: Awaiting review\n" : `Total: ${price}\n`) +
       reviewBlock + flagsBlock +
       (itemsList ? `\nServices:\n${itemsList}\n\n` : "\n") +
       `Summary: ${quoteSummary ?? "No summary provided."}`;
@@ -599,7 +600,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       await transporter.sendMail({
         from: process.env.EMAIL_FROM || "Picture Perfect TV Install <pptvinstall@gmail.com>",
         to: process.env.ADMIN_EMAIL || "pptvinstall@gmail.com",
-        subject: `${hasPhotos ? "[PHOTO REVIEW] " : needsReview ? "[REVIEW] " : ""}New Quote Request - ${name}${photoFirst ? "" : ` - $${quoteTotal}`}`,
+        subject: `${hasPhotos ? "[PHOTO REVIEW] " : needsReview ? "[REVIEW] " : ""}New Quote Request - ${name}${photoFirst ? "" : ` - ${price}`}`,
         text: ownerMessage + photoBlock,
         attachments,
       });

@@ -44,7 +44,7 @@ export default function QuoteTool() {
 
         <CardContent className="relative p-0">
           {error ? (
-            <div className="px-6 pt-6 md:px-8">
+            <div id="quote-error" className="scroll-mt-24 px-6 pt-6 md:px-8">
               <Alert variant="destructive" className="border-red-200 bg-red-50 text-red-800">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>We couldn't build that quote</AlertTitle>

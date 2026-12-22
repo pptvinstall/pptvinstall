@@ -16,6 +16,7 @@ import {
 import { formatPrice, pricingData } from "@/data/pricing-data";
 import {
   isOversizeTv,
+  quoteIsEmpty,
   tvPriceTier,
   type CameraConfig,
   type CameraType,
@@ -37,6 +38,8 @@ import {
   getMountPriceLabel,
   mountTypeLabels,
   quoteDisplayState,
+  quoteHasUnpricedLines,
+  quoteTotalLabel,
   tvAccentClasses,
   tvDotClass,
   updateCameraCount,
@@ -834,9 +837,9 @@ export default function QuoteStepForm() {
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ type: "spring", stiffness: 220, damping: 18 }}
                   >
-                    <p className="text-xs font-medium text-slate-500 md:text-sm">{quoteDisplayState(liveQuote) === "partial" ? "Priced portion (partial)" : "Estimated total"}</p>
+                    <p className="text-xs font-medium text-slate-500 md:text-sm">{quoteDisplayState(liveQuote) === "partial" && quoteHasUnpricedLines(liveQuote) ? "Priced so far" : "Estimated total"}</p>
                     <p className="text-2xl font-extrabold text-slate-900 md:text-3xl">
-                      {quoteDisplayState(liveQuote) === "review-only" ? "Custom quote required" : formatPrice(liveQuote.total)}
+                      {quoteIsEmpty(liveQuote) ? "Nothing picked yet" : quoteDisplayState(liveQuote) === "review-only" ? "Custom quote required" : quoteTotalLabel(liveQuote, liveQuote.total)}
                     </p>
                   </motion.div>
                   <div className="flex flex-col items-end gap-1">

@@ -284,6 +284,11 @@ export function calculateTroubleshootingTotal(minutes: number): number {
   return basePrice + additionalHalfHours * (pricingData.otherServices.avTroubleshooting.halfHourRate ?? 0);
 }
 
+/** True when nothing was picked, so there is no job to quote. */
+export function quoteIsEmpty(quote: Pick<QuoteResult, "groups">): boolean {
+  return quote.groups.every((group) => group.items.length === 0);
+}
+
 export function calculateQuote(state: QuoteFormState): QuoteResult {
   // Historical/test callers may supply a pre-move QuoteFormState at runtime.
   // Treat a missing moveProject as the disabled default instead of crashing.
