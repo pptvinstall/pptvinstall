@@ -6,7 +6,7 @@ export const pricingData = {
   // TV Mounting Services
   tvMounting: {
     standard: {
-      name: "Standard TV Mounting (Customer's Mount)",
+      name: "Standard TV Mounting",
       price: tvPriceTiers[0]!.standard,
       description: "Mounting a TV up to 85 inches on drywall with a customer-provided mount. Larger TVs cost more; see tv-prices.ts."
     },

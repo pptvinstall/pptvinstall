@@ -365,7 +365,10 @@ test("public /quote pricing: legacy shows the catalog, shadow stores owner-only 
   assert.equal((await call("GET", "/api/quote/price-source", undefined, {})).json.source, "catalog");
   const legacy = await pub({ form, stage: "review" });
   assert.equal(legacy.status, 200);
-  assert.deepEqual(legacy.json, { source: "catalog", totalCents: catalogCents });
+  // An outlet in a brick wall needs a photo, so the price comes back with its review note instead of an error.
+  const review = { requiresReview: true, reviewReasons: calculateQuote({ ...form, notes: "" } as never).reviewReasons };
+  assert.match(review.reviewReasons.join(" "), /brick or stone wall/);
+  assert.deepEqual(legacy.json, { source: "catalog", totalCents: catalogCents, ...review });
   assert.equal((await call("GET", "/api/admin/job-os/shadow-samples")).json.stats.count, 0);
   // Free-text notes are refused, never stored.
   assert.equal((await pub({ form: { ...form, notes: "call me at 555-1234" }, stage: "review" })).json.totalCents, catalogCents);
@@ -375,7 +378,7 @@ test("public /quote pricing: legacy shows the catalog, shadow stores owner-only 
   const cfg = (await call("GET", "/api/admin/job-os/config")).json.config;
   assert.equal((await call("PUT", "/api/admin/job-os/config", { config: { ...cfg, pricingMode: "shadow" }, reason: "start shadow pricing" })).status, 200);
   const shadow = await pub({ form, stage: "review" });
-  assert.deepEqual(shadow.json, { source: "catalog", totalCents: catalogCents });
+  assert.deepEqual(shadow.json, { source: "catalog", totalCents: catalogCents, ...review });
   await pub({ form: { ...form, tvs: [{ ...form.tvs[0], id: "another-browser-uuid" }] }, stage: "review" }); // same choices, same day: deduped
   await pub({ form, stage: "live" }); // live typing is never stored
   const report = (await call("GET", "/api/admin/job-os/shadow-samples")).json;

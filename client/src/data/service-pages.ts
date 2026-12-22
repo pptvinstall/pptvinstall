@@ -43,7 +43,7 @@ const largeTvPrices = (location: "standard" | "fireplace") =>
 const LARGE_TV_CHECK = "We check the model, weight and mount before we confirm a TV this size.";
 
 const SCHEDULE =
-  "Weekday appointments begin after 5:30 PM, and weekend availability is generally 11:00 AM to 7:00 PM. The times shown during booking are the source of truth.";
+  "Weekday appointments start at 5:30 PM, and weekend availability is generally 11:00 AM to 7:00 PM. The times shown during booking are the source of truth.";
 const TRAVEL =
   "There's no travel fee in our usual Metro Atlanta area. For farther jobs, we tell you about any travel cost before you book.";
 

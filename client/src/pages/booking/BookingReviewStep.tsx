@@ -1,3 +1,4 @@
+import { estimateLabel } from "@/pages/booking/shared";
 import { signedDollars } from "@shared/signed-dollars";
 import { format } from "date-fns";
 import { ArrowLeft, CalendarDays, CheckCircle2, Loader2, MapPin } from "lucide-react";
@@ -18,6 +19,7 @@ type Props = {
   pendingQuote: PendingQuote | null;
   reviewItems: ReviewItem[];
   estimatedTotal: number;
+  roughEstimate: { low: number; high: number } | null;
   jobMinutes: number;
   isSubmitting: boolean;
   onBack: () => void;
@@ -31,6 +33,7 @@ export default function BookingReviewStep({
   pendingQuote,
   reviewItems,
   estimatedTotal,
+  roughEstimate,
   jobMinutes,
   isSubmitting,
   onBack,
@@ -77,7 +80,7 @@ export default function BookingReviewStep({
               {pendingQuote ? <p className="mt-4 text-sm text-slate-500">{pendingQuote.summary}</p> : null}
             </div>
             <div className="rounded-2xl bg-slate-900 p-5 text-white">
-              <div className="flex items-center justify-between text-sm"><span className="text-slate-300">Estimated total</span><span className="text-2xl font-extrabold">${estimatedTotal}</span></div>
+              <div className="flex items-center justify-between text-sm"><span className="text-slate-300">Estimated total</span><span className="text-2xl font-extrabold">{roughEstimate ? estimateLabel(roughEstimate) : `$${estimatedTotal}`}</span></div>
               <p className="mt-3 text-xs text-slate-300">You don&apos;t pay now. We&apos;ll contact you to confirm your appointment.</p>
             </div>
           </div>

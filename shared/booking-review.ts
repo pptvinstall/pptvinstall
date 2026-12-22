@@ -12,7 +12,7 @@ export function bookingNeedsReview(pricingBreakdown: unknown): boolean {
   if (data.requiresReview === true || data.quoteSnapshot?.requiresReview === true) return true;
   if (data.source === "direct_booking") {
     const q = data.quickDetails ?? {};
-    return q.largeTv === true || (q.fireplace === true && q.brick === true) || data.entryMode === "smart_home";
+    return q.largeTv === true || (q.fireplace === true && (q.brick === true || q.concealment === true)) || (q.brick === true && q.concealment === true) || data.entryMode === "smart_home";
   }
   const groups = Array.isArray(data.quoteGroups) ? data.quoteGroups : [];
   return groups.some((group: any) =>

@@ -18,8 +18,8 @@ export const cityPages: CityPageData[] = [
     headline: "TV Mounting & Smart Home Installation in Decatur, GA",
     subheadline: "Professional evening and weekend service for Decatur homeowners and renters.",
     areaBlurb:
-      "We serve all of Decatur and the surrounding DeKalb County communities. Whether you're in a historic bungalow near downtown Decatur Square or a newer build off Ponce de Leon, we'll get your TV on the wall cleanly — wires concealed, mount level, setup complete.",
-    neighborhoods: ["Downtown Decatur", "Oakhurst", "Winnona Park", "Fattoria", "Clairemont"],
+      "We serve all of Decatur and the surrounding DeKalb County communities. Whether you're in a historic bungalow near downtown Decatur Square or a newer build off Ponce de Leon, we'll get your TV on the wall level and secure, with the cords tied up neatly.",
+    neighborhoods: ["Downtown Decatur", "Oakhurst", "Winnona Park", "Clairemont"],
     zipCodes: ["30030", "30031", "30032", "30033"],
     faq: [
       {

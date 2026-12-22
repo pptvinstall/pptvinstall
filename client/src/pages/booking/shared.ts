@@ -131,14 +131,20 @@ export function calculateRoughEstimate(isQuoteFlow: boolean, entryMode: EntryMod
   if (isQuoteFlow || !entryMode) return null;
 
   const count = quickDetails.tvCount;
-  let lowPerTv = pricingData.tvMounting.standard.price;
-  let highPerTv = pricingData.tvMounting.standard.price;
-  if (quickDetails.fireplace) highPerTv += pricingData.tvMounting.fireplace.price - pricingData.tvMounting.standard.price;
-  if (quickDetails.brick) highPerTv += pricingData.tvMounting.nonDrywall.price;
-  if (quickDetails.concealment) highPerTv += pricingData.wireConcealment.standard.price;
-  if (quickDetails.mountProvided) highPerTv += pricingData.tvMounts.fullMotionBig.price;
-  if (quickDetails.mountProvided) lowPerTv += pricingData.tvMounts.fixedSmall.price;
-  return { low: count * lowPerTv, high: count * highPerTv };
+  const { tvMounting, tvMounts, wireConcealment } = pricingData;
+  // Low end: at least one TV has each thing they picked. High end: every TV does.
+  const picked = (quickDetails.fireplace ? tvMounting.fireplace.price - tvMounting.standard.price : 0)
+    + (quickDetails.brick ? tvMounting.nonDrywall.price : 0)
+    + (quickDetails.concealment ? wireConcealment.standard.price : 0);
+  return {
+    low: count * tvMounting.standard.price + picked + (quickDetails.mountProvided ? tvMounts.fixedSmall.price : 0),
+    high: count * (tvMounting.standard.price + picked + (quickDetails.mountProvided ? tvMounts.fullMotionBig.price : 0)),
+  };
+}
+
+/** "$200" when the price is known, "$130–$180" when it still depends on details. */
+export function estimateLabel(estimate: { low: number; high: number }): string {
+  return estimate.low === estimate.high ? `$${estimate.low}` : `$${estimate.low}–$${estimate.high}`;
 }
 
 export function buildReviewItems(pendingQuote: PendingQuote | null, entryMode: EntryMode, quickDetails: QuickDetails) {
@@ -166,6 +172,7 @@ export function buildReviewItems(pendingQuote: PendingQuote | null, entryMode: E
 export function directBookingNeedsQuote(quickDetails: QuickDetails): string | null {
   if (quickDetails.largeTv) return "For TVs 86\" and up, we check the model, weight and mount before we book you in.";
   if (quickDetails.fireplace && quickDetails.brick) return "For brick or stone fireplaces, we look at a photo before we book you in.";
+  if (quickDetails.concealment && (quickDetails.fireplace || quickDetails.brick)) return "To hide wires above a fireplace or in brick or stone, we look at a photo first.";
   return null;
 }
 

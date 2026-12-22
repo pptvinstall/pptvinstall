@@ -470,6 +470,7 @@ export default function Booking() {
               pendingQuote={pendingQuote}
               reviewItems={reviewItems}
               estimatedTotal={estimatedTotal}
+              roughEstimate={roughEstimate}
               isSubmitting={isSubmitting}
               onBack={() => setStep(2)}
               onSubmit={submitBooking}

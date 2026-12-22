@@ -37,7 +37,7 @@ Avoid wording such as "outside our service area," "out of range," or "maximum 50
 
 Preferred wording:
 
-> Weekday appointments begin after 5:30 PM, with weekend availability generally from 11:00 AM to 7:00 PM. Available times shown during booking are the source of truth.
+> Weekday appointments start at 5:30 PM, with weekend availability generally from 11:00 AM to 7:00 PM. Available times shown during booking are the source of truth.
 
 Do not promise same-day or immediate appointments unless a specific opening has actually been confirmed.
 

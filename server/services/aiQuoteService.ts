@@ -65,7 +65,7 @@ export function buildAiQuotePrompt(message: string): string {
     "Use TV groups plus one Shared Services group whenever appropriate.",
     "Evaluate wall type, fireplace risk, and wire concealment per TV group, not globally across the whole job.",
     "A fireplace TV should use one coherent fireplace pricing path per TV. Do not stack Standard TV Mounting, Over Fireplace TV Mounting, and Non-Drywall add-on together for the same fireplace TV.",
-    "For a TV over a brick fireplace with a customer-provided mount, prefer a single fireplace mounting line item such as 'Fireplace TV Mounting (Customer's Mount)' rather than overlapping complexity lines.",
+    "For a TV over a brick fireplace with a customer-provided mount, prefer a single fireplace mounting line item such as 'Fireplace TV Mounting' rather than overlapping complexity lines.",
     "Fireplace mounting for TVs up to 85 inches starts at $200 on any surface and is the complete starting charge for that fireplace TV. Do not add a separate non-drywall or brick/masonry surcharge to the same fireplace TV. On drywall the $200 fireplace price is firm. For a brick or stone fireplace, $200 is a STARTING price only: add a flag asking the customer for photos of the fireplace and stating the final price is confirmed after a quick photo review — never present a brick/stone fireplace total as final.",
     "Do not apply automatic discounts. Set quote-level discount to 0 unless an explicitly approved promotion is provided in the customer request.",
     "Multi-TV, repeat-customer, referral, mount-bundle, and multi-outlet discounts are owner-approved case-by-case and must never be invented by the quote assistant.",

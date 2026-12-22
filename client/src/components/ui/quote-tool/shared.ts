@@ -282,7 +282,6 @@ function correctAiFireplacePricing(groups: QuoteGroup[]): QuoteGroup[] {
 
     const standardMountItem = group.items.find((item) => item.name === pricingData.tvMounting.standard.name);
     const nonDrywallItem = group.items.find((item) => item.name === pricingData.tvMounting.nonDrywall.name);
-    const hasCustomerMountContext = group.subtitle?.toLowerCase().includes("customer mount") ?? false;
 
     if (!standardMountItem && !nonDrywallItem) {
       return group;
@@ -292,12 +291,8 @@ function correctAiFireplacePricing(groups: QuoteGroup[]): QuoteGroup[] {
       (item) => item !== standardMountItem && item !== nonDrywallItem && item !== fireplaceItem,
     );
 
-    const fireplaceDisplayName = hasCustomerMountContext
-      ? "Fireplace TV Mounting (Customer's Mount)"
-      : "Fireplace TV Mounting";
-
     const normalizedFireplaceItem: QuoteLineItem = {
-      name: fireplaceDisplayName,
+      name: "Fireplace TV Mounting",
       price: fireplaceItem.lineTotal,
       qty: 1,
       lineTotal: fireplaceItem.lineTotal,
@@ -345,7 +340,6 @@ function normalizeDiscountPresentation(groups: QuoteGroup[]) {
 
 export function buildDisplayGroup(group: QuoteGroup): QuoteGroup {
   const hasFireplaceContext = [group.title, group.subtitle].some((value) => value?.toLowerCase().includes("fireplace"));
-  const hasCustomerMountContext = group.subtitle?.toLowerCase().includes("customer mount") ?? false;
 
   if (!hasFireplaceContext) {
     return {
@@ -374,7 +368,7 @@ export function buildDisplayGroup(group: QuoteGroup): QuoteGroup {
 
   if (canCombineFireplaceMount && baseMountItem && nonDrywallItem) {
     displayItems.push({
-      name: hasCustomerMountContext ? "Fireplace TV Mounting (Customer's Mount)" : "Fireplace TV Mounting",
+      name: "Fireplace TV Mounting",
       price: baseMountItem.lineTotal + nonDrywallItem.lineTotal,
       qty: 1,
       lineTotal: baseMountItem.lineTotal + nonDrywallItem.lineTotal,
@@ -404,9 +398,10 @@ export function buildDisplayGroup(group: QuoteGroup): QuoteGroup {
 }
 
 export function buildDisplayFlags(flags: string[]): string[] {
+  // Only the hidden-wire notes are merged. Notes about the fireplace itself, like brick or stone, stay as written.
   const fireplaceAssessmentFlags = flags.filter((flag) => {
     const normalized = flag.toLowerCase();
-    return normalized.includes("fireplace") && (normalized.includes("photo") || normalized.includes("confirm pricing"));
+    return normalized.includes("fireplace") && /\bwires?\b/.test(normalized) && (normalized.includes("photo") || normalized.includes("confirm pricing"));
   });
 
   const otherFlags = flags.filter((flag) => !fireplaceAssessmentFlags.includes(flag));
@@ -418,7 +413,7 @@ export function buildDisplayFlags(flags: string[]): string[] {
 
   return [
     ...dedupedOtherFlags,
-    "Fireplace wire concealment requires photo review before we confirm final pricing.",
+    "To hide wires above a fireplace, we need a photo first. Then we'll send you that price.",
   ];
 }
 

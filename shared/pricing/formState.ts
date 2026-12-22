@@ -1,7 +1,8 @@
 import type { QuoteFormState, TVConfig } from "../../client/src/lib/quote-calculator";
 import { calculateQuote, soundbarService } from "../../client/src/lib/quote-calculator";
 import { toCents, type Cents } from "./money";
-import { buildPackages, type CustomerPackage } from "./packages";
+import type { CustomerPackage } from "./packages";
+import { buildAugmentedQuote, createDefaultStandaloneServices, type StandaloneServices } from "../../client/src/components/ui/quote-tool/shared";
 import { parseJobScope, SOUNDBAR_EXISTING_TV, SOUNDBAR_WALL, type JobScope } from "./scope";
 
 // Bridges the public QuoteTool's form state to the structured JobScope so packages and the
@@ -39,9 +40,9 @@ export function formStateToScope(state: QuoteFormState): JobScope {
   return parseJobScope({ tvs: state.tvs.map(mapTv), extras });
 }
 
-function moveAwarePackage(state: QuoteFormState, id: CustomerPackage["id"]): CustomerPackage {
+function packageFor(state: QuoteFormState, id: CustomerPackage["id"], standalone: StandaloneServices): CustomerPackage {
   const next = applyPackageToFormState(state, id);
-  const quote = calculateQuote(next);
+  const quote = buildAugmentedQuote(calculateQuote(next), standalone);
   const names = { essential: "Essential", clean: "Clean", complete: "Complete" } as const;
   const summaries = {
     essential: "Professional mounting. Cords stay visible.",
@@ -72,13 +73,20 @@ function moveAwarePackage(state: QuoteFormState, id: CustomerPackage["id"]): Cus
   };
 }
 
-export function packagesForFormState(state: QuoteFormState): CustomerPackage[] {
-  if (!state.moveProject?.enabled) return buildPackages(formStateToScope(state));
-
+/**
+ * The choices shown on the quote page. Each total is the whole job, extras included,
+ * worked out by the same calculator as the quote itself, so the two always match.
+ * A choice that would need our review first is left out, because its price isn't final.
+ */
+export function packagesForFormState(state: QuoteFormState, standalone: StandaloneServices = createDefaultStandaloneServices()): CustomerPackage[] {
+  if (state.tvs.length === 0) return [];
   const ids: CustomerPackage["id"][] = ["essential", "clean"];
   if (state.tvs.some((tv) => !tv.hasMount)) ids.push("complete");
 
-  const packages = ids.map((id) => moveAwarePackage(state, id));
+  const packages = ids
+    .map((id) => ({ pkg: packageFor(state, id, standalone), needsReview: calculateQuote(applyPackageToFormState(state, id)).requiresReview }))
+    .filter((entry, index) => index === 0 || !entry.needsReview)
+    .map((entry) => entry.pkg);
   return packages.filter((pkg, index) => index === 0 || pkg.totalCents !== packages[index - 1]!.totalCents);
 }
 
