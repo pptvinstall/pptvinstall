@@ -16,7 +16,8 @@ test("Dec 23 and 24 open at 10 AM, and only those days", () => {
   assert.equal(startsForDate("2026-12-23")[0], "10:00 AM");
   assert.equal(startsForDate("2026-12-24")[0], "10:00 AM");
   assert.deepEqual(startsForDate("2026-12-25"), []);
-  assert.equal(startsForDate("2026-12-26")[0], "11:00 AM");
+  assert.deepEqual(startsForDate("2026-12-26"), []);
+  assert.equal(startsForDate("2026-12-27")[0], "11:00 AM");
   assert.equal(startsForDate("2026-12-30")[0], "5:30 PM");
 });
 
