@@ -14,12 +14,14 @@ export const WEEKEND_STARTS = ["11:00 AM", "11:30 AM", "12:00 PM", "12:30 PM", "
 export const DAYTIME_STARTS = ["10:00 AM", "10:30 AM", ...WEEKEND_STARTS];
 export const DAYTIME_DATES = ["2026-12-23", "2026-12-24"];
 
+/** Owner-confirmed closures. Dec 26 is closed until Josh says he can work; remove it to reopen. */
+export const CLOSED_DATES = ["2026-12-25", "2026-12-26"];
+
 export type DayBooking = { appointmentTime: string; pricingBreakdown?: unknown };
 
 /** dateKey is YYYY-MM-DD. Noon UTC keeps the weekday right in every time zone. */
 export function startsForDate(dateKey: string): string[] {
-  // Owner-confirmed closure: Christmas Day 2026. Normal hours resume afterwards.
-  if (dateKey === "2026-12-25") return [];
+  if (CLOSED_DATES.includes(dateKey)) return [];
   if (DAYTIME_DATES.includes(dateKey)) return DAYTIME_STARTS;
   const day = new Date(`${dateKey}T12:00:00Z`).getUTCDay();
   return day === 0 || day === 6 ? WEEKEND_STARTS : WEEKDAY_STARTS;
