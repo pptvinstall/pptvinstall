@@ -60,7 +60,7 @@ export function atlantaSlotInstant(dateKey: string, slot: string): Date {
   if (timeParts[3] === "PM") hour += 12;
   const minute = Number(timeParts[2]);
 
-  // All booking slots are 11 AM or later; noon UTC is already past both US
+  // All booking slots are 10 AM or later; noon UTC is already past both US
   // daylight-saving clock changes (which happen at 2 AM local time).
   const reference = new Date(Date.UTC(year, month - 1, day, 12));
   const zone = offsetFormatter.formatToParts(reference).find((p) => p.type === "timeZoneName")?.value ?? "";

@@ -5,6 +5,8 @@ import { X } from "lucide-react";
 import { getSeasonalTheme } from "@/lib/seasonal-theme";
 import { MIN_JOB, promoDollars } from "@/lib/promo";
 import { cn } from "@/lib/utils";
+import { atlantaDateKey } from "@shared/atlantaTime";
+import { DAYTIME_DATES } from "@shared/schedule";
 
 export default function SeasonalBanner() {
   const theme = useMemo(() => getSeasonalTheme(), []);
@@ -40,7 +42,7 @@ export default function SeasonalBanner() {
         <div className="container mx-auto flex items-center justify-center gap-3 px-4 py-3 text-sm font-semibold">
           <span className="shrink-0">{theme.emoji}</span>
           <p className="pr-6 text-center">
-            {theme.promoHeadline}
+            {DAYTIME_DATES.includes(atlantaDateKey()) ? "Installing through Christmas Eve, from 10 AM. " : ""}{theme.promoHeadline}
             {theme.promoCode ? ` — Code ${theme.promoCode}${minimum}` : ""}
           </p>
           <button

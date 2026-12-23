@@ -12,6 +12,8 @@ export interface CalendarJob {
   phone: string;
   notes: string;
   startsAt: string;
+  /** Null when the event has no usable end time. */
+  endsAt: string | null;
   priceCents: number | null;
   /** Title says HOLD or pending: a plan, not a firm booking. */
   tentative: boolean;
@@ -66,13 +68,14 @@ export function parseCalendarJobs(ics: string, range: { from: Date; to: Date }):
       if (e.UID.value.startsWith("pptvbooking")) continue; // already in website bookings
       const start = startInstant(e.DTSTART.params, e.DTSTART.value);
       if (!start || start < range.from || start > range.to) continue;
+      const end = e.DTEND ? startInstant(e.DTEND.params, e.DTEND.value) : null;
       const notes = plain(unescapeText(e.DESCRIPTION?.value ?? "")).slice(0, 1_000);
       const t = readJobTitle(title);
       jobs.push({
         uid: e.UID.value, name: t.name.slice(0, 100), what: t.what.slice(0, 120),
         address: unescapeText(e.LOCATION?.value ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/\s*\n\s*/g, ", ").trim().slice(0, 255),
         phone: /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/.exec(notes)?.[0] ?? "",
-        notes, startsAt: start.toISOString(), priceCents: t.priceCents ?? priceFromNotes(notes),
+        notes, startsAt: start.toISOString(), endsAt: end && end > start ? end.toISOString() : null, priceCents: t.priceCents ?? priceFromNotes(notes),
         tentative: /^\s*HOLD\b|\((?:pending|tentative)/i.test(title),
       });
       continue;

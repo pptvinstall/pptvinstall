@@ -10,12 +10,17 @@ export const LEGACY_BLOCK_MINUTES = 120;
 export const WEEKDAY_STARTS = ["5:30 PM", "6:00 PM", "6:30 PM", "7:00 PM"];
 export const WEEKEND_STARTS = ["11:00 AM", "11:30 AM", "12:00 PM", "12:30 PM", "1:00 PM", "1:30 PM", "2:00 PM", "2:30 PM", "3:00 PM", "3:30 PM", "4:00 PM", "4:30 PM", "5:00 PM", "5:30 PM", "6:00 PM", "6:30 PM", "7:00 PM"];
 
+/** Days Josh is working: same as a weekend, but the first job starts at 10 AM. Owner-confirmed Dec 23, 2026. */
+export const DAYTIME_STARTS = ["10:00 AM", "10:30 AM", ...WEEKEND_STARTS];
+export const DAYTIME_DATES = ["2026-12-23", "2026-12-24"];
+
 export type DayBooking = { appointmentTime: string; pricingBreakdown?: unknown };
 
 /** dateKey is YYYY-MM-DD. Noon UTC keeps the weekday right in every time zone. */
 export function startsForDate(dateKey: string): string[] {
   // Owner-confirmed closure: Christmas Day 2026. Normal hours resume afterwards.
   if (dateKey === "2026-12-25") return [];
+  if (DAYTIME_DATES.includes(dateKey)) return DAYTIME_STARTS;
   const day = new Date(`${dateKey}T12:00:00Z`).getUTCDay();
   return day === 0 || day === 6 ? WEEKEND_STARTS : WEEKDAY_STARTS;
 }
@@ -50,7 +55,7 @@ function jobGroups(data: any): any[] {
   return data.source === "direct_booking" ? quickGroups(data.quickDetails) : [];
 }
 
-/** The longest day we offer: 11 AM to 9 PM. Bigger jobs are planned by hand. */
+/** The longest job the site will hold: 10 hours. Bigger jobs are planned by hand. */
 export const MAX_BLOCK_MINUTES = 600;
 
 /** Minutes to hold for a NEW job: the long end of the estimate, rounded up to the half hour. */
