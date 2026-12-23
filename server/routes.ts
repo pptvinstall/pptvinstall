@@ -1,6 +1,7 @@
 import { createJobsCalendar } from "./services/jobsCalendar";
 import { validPhotoReviewRequest } from "@shared/photo-review-request";
 import { quotePhotos } from "./services/quotePhotos";
+import { createCalendarBusy } from "./calendarBusy";
 import { blockedStarts, LEGACY_BLOCK_MINUTES, needsSecondInstaller, savedBlockMinutes, stampSchedule, startFits, startsForDate } from "@shared/schedule";
 import { bookingNeedsReview, promoAppliedTwice } from "@shared/booking-review";
 import { quoteRequestItemsText, quoteRequestNeedsPrice, quoteRequestPrice } from "@shared/quote-request";
@@ -253,19 +254,23 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
     return Number.isInteger(minutes) && minutes >= 30 && minutes <= 720 ? minutes : LEGACY_BLOCK_MINUTES;
   }
 
+  // Jobs booked by text or DM are only on the Google Calendar. They block website times too.
+  const readJobsCalendar = createJobsCalendar({ url: () => process.env.JOBS_CALENDAR_URL });
+  const calendarBusy = createCalendarBusy(readJobsCalendar);
+
   // --- 1. FIND NEXT AVAILABLE SLOT (SERVER SIDE LOGIC) ---
   app.get("/api/next-slot", async (req, res) => {
     try {
       const todayKey = atlantaDateKey();
       const horizonEnd = addDateKeyDays(todayKey, 14);
       const minutes = requestedMinutes(req.query.minutes);
-      const bookingsByDate = await storage.getBookingsByDateRange(todayKey, horizonEnd);
+      const [bookingsByDate, busy] = await Promise.all([storage.getBookingsByDateRange(todayKey, horizonEnd), calendarBusy()]);
       let foundSlot = null;
       let foundDate = null;
 
       for (let i = 0; i <= 14; i++) {
         const dateStr = addDateKeyDays(todayKey, i);
-        const blocked = blockedStarts(dateStr, minutes, bookingsByDate[dateStr] ?? []);
+        const blocked = blockedStarts(dateStr, minutes, [...(bookingsByDate[dateStr] ?? []), ...(busy[dateStr] ?? [])]);
         const firstFree = startsForDate(dateStr).find(
           (slot) => !blocked.includes(slot) && (i > 0 || atlantaSlotInstant(dateStr, slot).getTime() >= Date.now() + 2 * 60 * 60 * 1000),
         );
@@ -295,8 +300,8 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       if (!date) return res.json([]);
       if (!isValidDateKey(date)) return res.status(400).json({ message: "Invalid date." });
 
-      const bookingsByDate = await storage.getBookingsByDateRange(date, date);
-      res.json(blockedStarts(date, requestedMinutes(req.query.minutes), bookingsByDate[date] ?? []));
+      const [bookingsByDate, busy] = await Promise.all([storage.getBookingsByDateRange(date, date), calendarBusy()]);
+      res.json(blockedStarts(date, requestedMinutes(req.query.minutes), [...(bookingsByDate[date] ?? []), ...(busy[date] ?? [])]));
     } catch (error) {
       res.status(500).json([]);
     }
@@ -432,7 +437,10 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
         return res.status(409).json({ message: "This job would run past 9:00 PM. Pick an earlier time or a weekend." });
       }
 
-      const booking = await storage.createBookingIfAvailable(data);
+      const calendarDay = (await calendarBusy())[data.preferredDate] ?? [];
+      const booking = startFits(data.appointmentTime, savedBlockMinutes(data.pricingBreakdown), calendarDay)
+        ? await storage.createBookingIfAvailable(data)
+        : null;
       if (!booking) {
         console.log(`Blocked duplicate booking for ${data.preferredDate} @ ${data.appointmentTime}`);
         return res.status(409).json({ message: "That time no longer works for this job. Please pick another time." });
@@ -953,7 +961,7 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       const booking = await storage.getBookingById(id);
       return booking ? { id: Number(booking.id ?? id), name: booking.name, zipCode: booking.zipCode, serviceType: booking.serviceType, status: booking.status ?? undefined } : undefined;
     },
-    readCalendar: createJobsCalendar({ url: () => process.env.JOBS_CALENDAR_URL }),
+    readCalendar: readJobsCalendar,
     listBookings: async () => (await storage.getAllBookings()) as any[],
     aiEnabled: () => getAiQuoteProtectionConfig().enabled,
   });

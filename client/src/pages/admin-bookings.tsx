@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Clock, Search, ShieldAlert, Trash2, Edit, TrendingUp, Users, Inbox, X, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { startsForDate } from "@shared/schedule";
 import { NEVER_HAPPENED_REASON } from "@shared/booking-status";
 import { notificationRetryAllowed, type NotificationDelivery } from "@shared/booking-notifications";
 import {
@@ -659,20 +660,7 @@ function DashboardContent({ adminToken }: { adminToken: string }) {
 }
 
 function getAdminTimeSlots(date?: Date) {
-  if (!date) return [];
-  const isWeekend = date.getDay() === 0 || date.getDay() === 6;
-  if (!isWeekend) {
-    return ["5:30 PM", "6:00 PM", "6:30 PM", "7:00 PM"];
-  }
-
-  const slots: string[] = [];
-  for (let hour = 11; hour <= 19; hour += 1) {
-    slots.push(format(new Date(2026, 0, 1, hour, 0), "h:mm a"));
-    if (hour < 19) {
-      slots.push(format(new Date(2026, 0, 1, hour, 30), "h:mm a"));
-    }
-  }
-  return slots;
+  return date ? startsForDate(format(date, "yyyy-MM-dd")) : [];
 }
 
 function RescheduleForm({ booking, onSubmit }: any) {
