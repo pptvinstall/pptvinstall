@@ -3,7 +3,7 @@
 One rule for every change in this repo, human or AI: **business rules live in their own modules. Infrastructure stays at the edges. Never mix the two.**
 
 ## What counts as business rules (the domain)
-- Pricing: $100 per TV standard drywall, $100 visit minimum, fireplace from $200, behind-TV outlet +$100, TVs over 85 inches custom-quoted.
+- Pricing: $100 per TV standard drywall, $100 visit minimum, fireplace from $200, behind-TV outlet +$100. TVs over 85 inches have their own set prices. `client/src/data/tv-prices.ts` is the only place TV mounting prices are set, so read them from there.
 - What counts as booked, completed, paid, and owed.
 - Scheduling and availability rules.
 - Receipt, review, and customer message wording rules.
