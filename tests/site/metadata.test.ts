@@ -16,7 +16,7 @@ test("tracking and query values are excluded from canonicals", () => {
   assert.equal(getPageMetadata("/booking?email=private@example.com#details").canonical, "https://pptvinstall.com/booking");
 });
 test("owner, payment, customer quote and unknown pages are not indexable", () => {
-  for (const route of ["/admin", "/admin/jobs", "/dashboard", "/q/private-token", "/payment/success", "/confirmation", "/unknown"]) {
+  for (const route of ["/admin", "/admin/jobs", "/dashboard", "/q/private-token", "/payment/success", "/pay", "/confirmation", "/unknown"]) {
     const metadata = getPageMetadata(route);
     assert.equal(metadata.robots, "noindex, nofollow");
     assert.equal(metadata.canonical, null);

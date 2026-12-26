@@ -56,6 +56,7 @@ const unlistedPages: Record<string, { title: string; description: string }> = {
 const privatePages: Record<string, string> = {
   "/review": "Leave a Review",
   "/confirmation": "Booking Confirmed",
+  "/pay": "Pay for Your Installation",
   "/payment/success": "Payment Received",
   "/payment/cancelled": "Payment Cancelled",
   "/dashboard": "Owner Dashboard",

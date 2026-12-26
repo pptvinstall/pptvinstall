@@ -60,3 +60,18 @@ Payout destination and timing are controlled in Stripe, not in PPTVInstall. Bank
 - A successful checkout redirect alone is not proof of settlement.
 - Invalid or stale webhook signatures are rejected before invoice/payment data is touched.
 - Duplicate Stripe webhook deliveries never create duplicate Job OS payments.
+
+## Master QR payment guide
+
+The unlisted /pay route is a customer-facing set of instructions, not an invoice,
+checkout or payment confirmation. It does not initiate a transfer, collect
+customer payment data, or write to Job OS. The owner supplied the Zelle lookup
+number and Venmo profile; ask the customer to verify the recipient and exact
+invoice amount with their technician, and use purchase / goods and services
+options where applicable. Business-account eligibility must be confirmed before
+use. Apple Pay / card is available only through a supported invoice checkout
+confirmed by the technician; do not substitute a personal Apple Cash transfer.
+A technician confirms settlement and issues the receipt. Cash remains in-person.
+
+Before publishing a printed master QR, deploy and verify the /pay page on the
+canonical domain, including a phone scan and the actual merchant account details.

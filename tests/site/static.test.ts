@@ -72,7 +72,7 @@ test("non-document requests do not fall through to HTML", async () => {
 });
 
 test("owner and customer-token pages send privacy and indexing headers before JavaScript runs", async () => {
-  for (const route of ["/admin", "/admin/jobs", "/dashboard", "/q/private-token", "/payment/success", "/confirmation"]) {
+  for (const route of ["/admin", "/admin/jobs", "/dashboard", "/q/private-token", "/payment/success", "/pay", "/confirmation"]) {
     const response = await fetch(base + route, { headers: { Accept: "text/html" } });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "no-store");
