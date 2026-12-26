@@ -28,7 +28,7 @@ export const guidedQuestions = [
 
 export function guidedScopeSummary(input: GuidedQuoteInput): string {
   return input.tvs.map((tv, i) => "TV " + (i+1) + ": " + guidedQuestions.map(q =>
-    q.options.find(([value]) => value === tv[q.key])?.[1] ?? "Not sure").join("; ")).join("\n").slice(0,1500);
+    q.key==="size"&&tv.exactInches ? tv.exactInches+" inches" : q.options.find(([value]) => value === tv[q.key])?.[1] ?? "Not sure").join("; ")).join("\n").slice(0,1500);
 }
 
 // Strict public estimate projection. No private economics or payment records
@@ -52,6 +52,7 @@ export function guidedBookingForm(input: GuidedQuoteInput): QuoteFormState | nul
     ...createDefaultTVConfig(), id: "guided-tv-" + (i+1),
     size: (tv.size === "32-55" ? "32-55" : "56+") as "32-55" | "56+",
     sizeChoice: tv.size === "32-55" || tv.size === "unknown" ? null : tv.size,
+    exactInches: tv.exactInches ?? null,
     location: tv.location === "fireplace" ? "fireplace" as const : "standard" as const,
     wallType: tv.wall === "brick" || tv.wall === "highrise" ? tv.wall : "drywall" as const,
     hasMount: tv.mount === "customer",

@@ -146,7 +146,7 @@ export default function HomeV2() {
                   onClick={scrollToQuote}
                   className="h-14 rounded-2xl bg-blue-600 px-7 text-base font-extrabold text-white shadow-lg shadow-blue-950/30 hover:bg-blue-500"
                 >
-                  Get my instant estimate
+                  Chat for my estimate
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
                 <Link href="/booking">
@@ -222,7 +222,7 @@ export default function HomeV2() {
         <div className="container mx-auto px-4">
           <div className="mx-auto mb-8 max-w-3xl text-center">
             <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-blue-600">Start here</p>
-            <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 md:text-5xl">Build the job before you book it.</h2>
+            <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 md:text-5xl">Tell us what you need.</h2>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-600 md:text-lg">
               No digging through a price sheet. Tell the estimator what you&apos;re mounting and add the extras that apply to your setup.
             </p>

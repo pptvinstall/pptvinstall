@@ -2,9 +2,20 @@
 
 ## Current implementation
 
-Start with a TV mounting question or plain intent text (a local menu shortcut,
-not an AI interpretation). The guided chat asks quantity, TV size, placement,
-wall material, mount, wire concealment, and old-TV removal, one choice at a time.
+The installation assistant is the default quote entry on the homepage and quote
+page; the direct booking entry recommends it before quick-booking alternatives.
+Choose one-question-at-a-time or describe the entire job using free text.
+The local, deterministic description extractor recognizes explicitly stated
+count, exact TV sizes, placement, wall, mount, wire and removal facts; it
+preserves distinct TV clauses, does not copy ambiguous details to other TVs,
+shows a confirmation/edit screen and asks only unanswered questions.
+Unknowns remain unknown, and unsupported or unconfirmed additional requests
+route to technician review. The original description remains in the browser
+and is transferred only to the photo-review form for the owner, never sent to
+the estimate endpoint or an AI provider. The visitor can confirm that selected
+scope covers all requested work before the complete-scope booking handoff.
+The guided chat asks quantity, TV size, placement, wall material, mount, wire
+concealment, and old-TV removal, one choice at a time.
 The existing mount illustrations show the difference between fixed, tilt and
 full motion. It requests ZIP only, not personal or payment details. A bounded
 read-only endpoint revalidates facts and recalculates the existing catalog,

@@ -5,12 +5,18 @@ import type { TVConfig } from "../../client/src/lib/quote-calculator";
 export const MAX_ESTIMATE_TVS = 8;
 export const estimateTvSchema = z.object({
   size: z.enum(["32-55", "56-85", "86-90", "91-98", "99+", "unknown"]),
+  exactInches: z.number().int().min(32).max(120).optional(),
   location: z.enum(["standard", "fireplace", "unknown"]),
   wall: z.enum(["drywall", "brick", "highrise", "unknown"]),
   mount: z.enum(["customer", "fixed", "tilting", "fullMotion", "unknown"]),
   wires: z.enum(["visible", "outlet-near", "outlet-far", "outlet-unknown", "cover", "unknown"]),
   removal: z.enum(["yes", "no", "unknown"]),
-}).strict();
+}).strict().superRefine((tv,ctx)=>{
+  if(tv.exactInches===undefined)return;
+  const n=tv.exactInches;
+  const band=n<=55?"32-55":n<=85?"56-85":n<=90?"86-90":n<=98?"91-98":"99+";
+  if(tv.size!==band)ctx.addIssue({code:z.ZodIssueCode.custom,path:["exactInches"],message:"Exact size and size band must agree."});
+});
 export type EstimateTv = z.infer<typeof estimateTvSchema>;
 export const emptyEstimateTv = (): EstimateTv => ({ size: "unknown", location: "unknown", wall: "unknown", mount: "unknown", wires: "unknown", removal: "unknown" });
 
@@ -56,6 +62,7 @@ export function buildPhotoEstimate(tvs: EstimateTv[], zipCode: string): PhotoEst
       ...createDefaultTVConfig(),
       size: tv.size === "32-55" ? "32-55" : "56+",
       sizeChoice: tv.size === "32-55" ? null : tv.size,
+      exactInches: tv.exactInches ?? null,
       location,
       wallType: tv.wall === "unknown" ? "drywall" : tv.wall,
       hasMount: !mountKnown || tv.mount === "customer",

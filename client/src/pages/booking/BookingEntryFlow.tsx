@@ -35,8 +35,13 @@ export default function BookingEntryFlow({
       <div className="space-y-6">
         <div className="space-y-2 text-center">
           <h1 className="text-3xl font-extrabold text-slate-900">What do you need?</h1>
-          <p className="text-slate-500">Pick the closest option and we&apos;ll guide you from there.</p>
+          <p className="text-slate-500">Start with a few questions or tell us everything at once.</p>
         </div>
+        <Link href="/quote#guided-quote" className="block rounded-[28px] bg-blue-600 p-6 text-white shadow-sm hover:bg-blue-700">
+          <h2 className="text-xl font-bold">Chat with the installation assistant</h2>
+          <p className="mt-2 text-sm text-blue-50">Get an itemized estimate before requesting a time.</p>
+        </Link>
+        <p className="text-sm font-semibold text-slate-700">Already know what you need? Choose a quick booking option instead.</p>
         <div className="grid gap-4 md:grid-cols-2">
           {ENTRY_CARDS.map((card) => (
             <button key={card.id} type="button" onClick={() => setEntryMode(card.id)} className="rounded-[28px] border border-slate-200 bg-white p-6 text-left shadow-sm transition-all hover:border-blue-200 hover:shadow-md">
