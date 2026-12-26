@@ -525,17 +525,30 @@ export function useQuoteState() {
   }, [pricingKey, priceSource]);
 
   /** Review-stage pricing. Catalog mode: the shown price never waits on the network (the call only feeds the owner's shadow comparison). */
-  async function priceForReview(state: QuoteFormState, local: DisplayQuote): Promise<DisplayQuote> {
+  async function priceForReview(state: QuoteFormState, local: DisplayQuote, services = standaloneServices): Promise<DisplayQuote> {
     if (priceSource !== "engine") {
-      void requestEnginePrice(state, standaloneServices, "review");
+      void requestEnginePrice(state, services, "review");
       return local;
     }
-    const res = await requestEnginePrice(state, standaloneServices, "review");
+    const res = await requestEnginePrice(state, services, "review");
     return engineDisplayQuote(local, res);
   }
 
   // ── Quote handlers ────────────────────────────────────────────────────────
 
+  /** Prepare the normal booking snapshot without repeating the guided questionnaire. */
+  async function prepareGuidedBooking(form: QuoteFormState): Promise<PendingQuoteStorage | null> {
+    const services = createDefaultStandaloneServices();
+    if (!isValidFiveDigitZip(form.zipCode) || form.tvs.some(tv => isOversizeTv(tv))) return null;
+    const raw = buildAugmentedQuote(calculateQuote(form), services);
+    if (quoteIsEmpty(raw)) return null;
+    const local = normalizeQuoteForDisplayTotals({ ...raw, summary: buildLocalQuoteSummary(raw, form, services) });
+    if(await fetchPriceSource()==="engine")return null;
+    const priced = local;
+    if (quoteDisplayState(priced) !== "firm" || priced.requiresReview) return null;
+    const quoteSnapshot = createWebsiteQuoteSnapshot({form, groups:priced.groups, subtotal:priced.subtotal, discount:priced.discount, total:priced.total, flags:priced.flags, requiresReview:false, reviewReasons:priced.reviewReasons??[], promoCode:null, pricingSource:`form:${priceSource}`, createdAt:new Date().toISOString()});
+    return { zipCode:form.zipCode,total:priced.total,summary:priced.summary,groups:priced.groups,flags:priced.flags,followUp:priced.followUp,requiresReview:false,reviewReasons:priced.reviewReasons??[],quoteSnapshot };
+  }
   async function handleFormQuote() {
     trackEvent("quote_interaction", { mode: "form" });
     if (!isZipValid) {
@@ -1130,7 +1143,7 @@ export function useQuoteState() {
     reviewNeedsPhotoHelper,
     browserSupportsSpeechRecognition,
     // handlers
-    handleFormQuote,
+    handleFormQuote, prepareGuidedBooking,
     handleNarrativeQuote,
     handleDescribeItQuote,
     handleReviewApproval,

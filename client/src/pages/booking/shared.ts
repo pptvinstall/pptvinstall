@@ -7,7 +7,7 @@ export type QuoteItem = { name: string; lineTotal: number; qty?: number };
 export type QuoteGroup = { title: string; items: QuoteItem[] };
 import type { WebsiteQuoteSnapshot } from "@shared/pricing/websiteSnapshot";
 
-export type PendingQuote = { total: number; summary: string; groups: QuoteGroup[]; flags?: string[]; followUp?: string; promoCode?: string; zipCode?: string; requiresReview?: boolean; reviewReasons?: string[]; quoteSnapshot?: WebsiteQuoteSnapshot };
+export type PendingQuote = { guidedScope?: import("@shared/pricing/guidedQuote").GuidedQuoteInput; total: number; summary: string; groups: QuoteGroup[]; flags?: string[]; followUp?: string; promoCode?: string; zipCode?: string; requiresReview?: boolean; reviewReasons?: string[]; quoteSnapshot?: WebsiteQuoteSnapshot };
 export type Details = {
   firstName: string;
   lastName: string;

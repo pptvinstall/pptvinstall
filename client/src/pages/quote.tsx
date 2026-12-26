@@ -37,18 +37,18 @@ export default function QuotePage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 pb-20 pt-10 md:pt-14">
+    <div className="min-h-screen bg-slate-50 px-3 pb-20 pt-4 md:px-4 md:pt-14">
       <header className="mx-auto max-w-4xl text-center">
-        <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-blue-600">No-obligation estimate</p>
-        <h1 className="mt-3 text-4xl font-black tracking-tight text-slate-950 md:text-6xl">Price your installation before you book.</h1>
-        <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600 md:text-lg">
-          Build each TV and add only the services that apply. Standard TV mounting starts at $100, and the estimator shows the job as an itemized total.
+        <p className="hidden text-sm font-extrabold uppercase tracking-[0.2em] text-blue-600 md:block">No-obligation estimate</p>
+        <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-950 md:mt-3 md:text-6xl">Get your TV installation estimate.</h1>
+        <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-600 md:mt-5 md:text-lg">
+          Standard mounting starts at $100. No obligation.
         </p>
-        <a href="#guided-quote" className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700">
+        <a href="#guided-quote" className="mt-5 hidden md:inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700">
           <MessageSquare aria-hidden="true" className="h-5 w-5" /> Chat with the installation assistant
         </a>
 
-        <div className="mt-6 flex flex-wrap justify-center gap-3 text-sm font-bold text-slate-700">
+        <div className="mt-6 hidden md:flex flex-wrap justify-center gap-3 text-sm font-bold text-slate-700">
           {["Itemized estimate", "Multiple-TV friendly", "Book after you review"].map((item) => (
             <span key={item} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 shadow-sm">
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -57,7 +57,7 @@ export default function QuotePage() {
           ))}
         </div>
 
-        <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-slate-600">
+        <div className="mt-5 hidden md:flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-slate-600">
           <a href={`tel:${PHONE_HREF}`} className="inline-flex items-center gap-2 font-bold text-blue-600 hover:text-blue-700">
             <Phone className="h-4 w-4" />
             Call {PHONE_DISPLAY}
@@ -72,7 +72,7 @@ export default function QuotePage() {
         </div>
       </header>
 
-      <main id="guided-quote" className="mx-auto mt-10 max-w-6xl scroll-mt-24">
+      <main id="guided-quote" className="mx-auto mt-3 md:mt-10 max-w-6xl scroll-mt-24">
         {dealHandoff ? (
           <div className="mb-6 flex items-start gap-3 rounded-[28px] border border-blue-200 bg-blue-50 p-5 text-blue-900">
             <Tag className="mt-0.5 h-5 w-5 shrink-0" />

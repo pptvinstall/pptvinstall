@@ -31,7 +31,7 @@ const windowMs = (booking: DashboardBooking) => savedBlockMinutes(booking.pricin
 /** Say how the booking came in, without showing the saved internal code. */
 export function bookingServiceLabel(serviceType?: string | null): string {
   const value = String(serviceType ?? "").trim();
-  if (value === "quote_generated") return "Booked from an online quote";
+  if (value === "quote_generated" || value === "guided_quote") return "Booked from an online quote";
   if (!value || /^booking_[a-z_]+$/.test(value)) return "Booked on the website";
   return value;
 }

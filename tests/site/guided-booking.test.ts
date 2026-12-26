@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { canonicalGuidedBooking } from "../../server/services/guidedBooking";
+import { verifyWebsiteQuoteSnapshot } from "../../shared/pricing/websiteSnapshot";
+const scope={zipCode:"30301",tvs:[{size:"56-85",location:"standard",wall:"drywall",mount:"customer",wires:"visible",removal:"no"}]};
+const now=new Date("2026-12-25T20:00:00Z");
+test("guided appointment reconstructs quote server-side; no client price or groups trusted",()=>{
+  const result=canonicalGuidedBooking(scope,"30301","100",now);
+  assert.equal(result?.total,"100");
+  const details=JSON.parse(result!.breakdown);
+  assert.equal(details.quoteSnapshot.total,100);
+  assert.equal(verifyWebsiteQuoteSnapshot(details.quoteSnapshot),true);
+  assert.equal(details.quoteGroups.length,1);
+  assert.doesNotMatch(result!.breakdown,/ownerCost|helperCost|marginPct|travelCost/);
+  assert.equal(canonicalGuidedBooking(scope,"30301","1",now),null);
+  assert.equal(canonicalGuidedBooking(scope,"30301","100.001",now),null);
+  assert.equal(canonicalGuidedBooking(scope,"30034","100",now),null);
+  assert.equal(canonicalGuidedBooking({...scope,total:100},"30301","100",now),null);
+  assert.equal(canonicalGuidedBooking({...scope,tvs:[{...scope.tvs[0],wall:"unknown"}]},"30301","100",now),null);
+});
