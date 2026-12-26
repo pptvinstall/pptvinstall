@@ -1,3 +1,4 @@
+import { paymentGuide } from "../shared/payment-guide";
 import { cityPages, getCityBySlug } from "../client/src/data/city-pages";
 import { faqs } from "../client/src/data/faq";
 import { getServiceBySlug, servicePages } from "../client/src/data/service-pages";
@@ -119,6 +120,19 @@ export function applyPageBody(html: string, requestPath: string) {
   const pathname = normalizePagePath(requestPath);
   if (pathname === "/" || pathname === "/index.html") return html;
 
+  if (pathname === "/pay") {
+    const venmo = paymentGuide.methods.find((method) => method.id === "venmo");
+    const content = [
+      '<h1>Pay for your installation</h1>',
+      p(paymentGuide.beforePayment),
+      venmo?.profileUrl && venmo.qrImagePath ? '<h2>Venmo</h2>' + p(venmo.instructions) + p("Recipient: " + venmo.recipientName) + '<img src="' + esc(venmo.qrImagePath) + '" alt="Scan to open PPTVInstall Venmo" width="240" height="240" style="max-width:100%;height:auto;background:white">' + p("Scan from another device, or use the link on this phone:") + link(venmo.profileUrl, "Open Venmo " + venmo.profileHandle) : "",
+      ...paymentGuide.methods.filter((method) => method.id !== "venmo").map((method) => h2(method.name) + p(method.instructions)),
+      p(paymentGuide.afterPayment),
+      link("tel:4047024748", "Call 404-702-4748"),
+    ].join("");
+    return html.replace(/(<div id="root">\s*<main[^>]*>\s*<p[^>]*>[\s\S]*?<\/p>)[\s\S]*?(<\/main>)/i,
+      (_match, start: string, end: string) => start + content + end);
+  }
   const words = pageWords(pathname);
   const main = words
     ? `<h1 style="font-size:2.4rem;line-height:1.1;margin:12px 0">${esc(words.heading)}</h1>${words.content}${ACTIONS}${FOOTER_LINKS}`

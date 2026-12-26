@@ -11,6 +11,9 @@ test("the guide gives cash, conditional Venmo and pending Zelle instructions", (
   assert.equal(methods.venmo.status, "confirm-first");
   assert.equal(methods.venmo.profileUrl, "https://venmo.com/u/PPTVInstall");
   assert.equal(methods.venmo.profileHandle, "@PPTVInstall");
+  assert.equal(methods.venmo.qrImagePath, "/images/venmo-pptvinstall-qr-v1.png");
+  assert.equal(methods.zelle.qrImagePath, undefined);
+  assert.equal(methods.applePay.qrImagePath, undefined);
   assert.equal(methods.venmo.recipientName, "Justin Woodard");
   assert.equal(methods.zelle.recipientName, undefined);
   assert.match(methods.venmo.instructions, /goods and services/);
