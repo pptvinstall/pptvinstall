@@ -1,3 +1,5 @@
+import { buildGuidedEstimate, guidedQuoteSchema } from "../shared/pricing/guidedQuote";
+import { assertCustomerSafe } from "../shared/pricing/customerView";
 import { buildPhotoEstimate, emailEstimateSchema } from "../shared/pricing/photoEstimate";
 import { estimateSubject, renderPhotoEstimate, sendPhotoEstimateOnce } from "./services/photoEstimateMail";
 import { createJobsCalendar } from "./services/jobsCalendar";
@@ -549,6 +551,14 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       console.error("Calendar endpoint error:", error);
       return res.status(500).json({ message: "Could not generate calendar file" });
     }
+  });
+
+  // Deterministic, read-only guided estimate. No email, booking or AI.
+  app.post("/api/quote/preliminary-chat", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = guidedQuoteSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Choose your TV details and a five-digit ZIP." });
+    return res.json(assertCustomerSafe(buildGuidedEstimate(parsed.data)));
   });
 
   app.post("/api/quote-request", async (req, res) => {

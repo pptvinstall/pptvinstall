@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, Sparkles } from "lucide-react";
 
@@ -9,11 +9,31 @@ import { QuoteToolContext, useQuoteState, telHref, businessPhone } from "@/compo
 import QuoteStepForm from "@/components/ui/quote-tool/QuoteStepForm";
 import QuoteResults from "@/components/ui/quote-tool/QuoteResults";
 import PhotoFirstQuote from "@/components/ui/quote-tool/PhotoFirstQuote";
+import GuidedQuoteChat from "@/components/ui/quote-tool/GuidedQuoteChat";
+import { guidedBookingForm, type GuidedQuoteInput } from "@shared/pricing/guidedQuote";
+import { createDefaultStandaloneServices } from "@/components/ui/quote-tool/shared";
 import QuoteActions from "@/components/ui/quote-tool/QuoteActions";
 
 export default function QuoteTool() {
   const state = useQuoteState();
   const { step, stepFlow, error } = state;
+  const [photoSeed, setPhotoSeed] = useState<{ input: GuidedQuoteInput; version: number }>();
+  const [guidedNotice, setGuidedNotice] = useState("");
+  function showPhotoIntake(input: GuidedQuoteInput) {
+    setPhotoSeed(previous => ({ input, version: (previous?.version ?? 0)+1 }));
+    requestAnimationFrame(() => document.getElementById("photo-intake")?.scrollIntoView({ block: "start" }));
+  }
+  function showBookingReview(input: GuidedQuoteInput) {
+    const form = guidedBookingForm(input);
+    if (!form) return;
+    state.setMode("form");
+    state.setFormState(form);
+    state.setStandaloneServices(createDefaultStandaloneServices());
+    state.setTvCountLabel(form.tvs.length >= 5 ? "5+" : String(form.tvs.length));
+    state.setActiveTvId(form.tvs[0]?.id ?? "");
+    setGuidedNotice("Your guided TV choices are loaded in the detailed quote builder. Review them, then continue to the existing appointment request. No appointment has been booked.");
+    requestAnimationFrame(() => document.getElementById("guided-booking-review")?.scrollIntoView({ block: "start" }));
+  }
 
   // Start each step at the top, so the price is the first thing people see.
   const cardRef = useRef<HTMLDivElement>(null);
@@ -82,9 +102,15 @@ export default function QuoteTool() {
             );
           })() : null}
 
-          {step === "build" ? <PhotoFirstQuote /> : null}
+          {step === "build" ? <>
+            <GuidedQuoteChat onPhotos={showPhotoIntake} onBookingReview={showBookingReview}/>
+            <PhotoFirstQuote key={photoSeed?.version ?? 0} guided={photoSeed?.input}/>
+          </> : null}
           <AnimatePresence mode="wait">
-            {(step === "build" || step === "loading") ? <QuoteStepForm key="form-steps" /> : null}
+            {(step === "build" || step === "loading") ? <div key="form-steps" id="guided-booking-review">
+              {guidedNotice ? <p role="status" className="mx-5 mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">{guidedNotice}</p> : null}
+              <QuoteStepForm />
+            </div> : null}
             {step === "review" ? <QuoteResults key="review" /> : null}
             {(step === "contact" || step === "booking") ? <QuoteActions key="action-steps" /> : null}
           </AnimatePresence>
