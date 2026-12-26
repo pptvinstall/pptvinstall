@@ -1,16 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
-import { Check } from "lucide-react";
+import { CalendarDays, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { atlantaDateKey, isValidDateKey } from "@shared/atlantaTime";
 import { useLocation } from "wouter";
 
 import { useToast } from "@/hooks/use-toast";
 import { trackEvent } from "@/lib/analytics";
-import { fetchNextAvailableSlot, fetchTakenSlots } from "@/lib/availability";
+import { availableAtlantaSlots, fetchNextAvailableSlot, fetchTakenSlots, fetchVerifiedEarliestSlot } from "@/lib/availability";
 import { cn } from "@/lib/utils";
 import { loadBookingDetails, rememberBookingDetails, forgetBookingDetails } from "@/lib/booking-memory";
-import { blockMinutesFor } from "@shared/schedule";
+import { blockMinutesFor, startsForDate } from "@shared/schedule";
 
 import BookingLoadingState from "@/pages/booking/BookingLoadingState";
 import {
@@ -60,6 +61,11 @@ function BookingFlow({inlineQuote,onInlineBack}: {inlineQuote?: PendingQuote;onI
   const [sameDayJump, setSameDayJump] = useState<Date | null>(null);
   const [sameDayJumpSlot, setSameDayJumpSlot] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+  const earliestSearch = useRef<AbortController | null>(null);
+  const [inlineEarliestMessage,setInlineEarliestMessage] = useState("");
+  const [selectedByEarliest,setSelectedByEarliest] = useState(false);
+  const [showInlineTimes,setShowInlineTimes]=useState(true);
+  useEffect(()=>()=>earliestSearch.current?.abort(),[]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [inlineReceipt,setInlineReceipt] = useState<{reference:string;date:string;time:string;verified:boolean;email:boolean}|null>(null);
   const [inlineUncertain,setInlineUncertain] = useState(false);
@@ -156,10 +162,11 @@ function BookingFlow({inlineQuote,onInlineBack}: {inlineQuote?: PendingQuote;onI
         if (controller.signal.aborted) return;
         setTakenSlots(data);
         setAvailabilityDate(requestedDate);
-        setTime((current) => getAvailableSlots(date, data).includes(current) ? current : "");
-        setHeldSlot((current) => getAvailableSlots(date, data).includes(current) ? current : "");
+        const validSlots=inlineQuote?availableAtlantaSlots(requestedDate,data,jobMinutes):getAvailableSlots(date,data);
+        setTime((current) => validSlots.includes(current) ? current : "");
+        setHeldSlot((current) => validSlots.includes(current) ? current : "");
         const isToday = date.toDateString() === new Date().toDateString();
-        const availableToday = getAvailableSlots(date, data);
+        const availableToday = validSlots;
         if (isToday && availableToday.length === 0) {
           const jump = nextAvailableDate(new Date(), {
             [format(date, "yyyy-MM-dd")]: data,
@@ -190,7 +197,7 @@ function BookingFlow({inlineQuote,onInlineBack}: {inlineQuote?: PendingQuote;onI
   const roughEstimate = useMemo(() => calculateRoughEstimate(isQuoteFlow, entryMode, quickDetails), [entryMode, isQuoteFlow, quickDetails]);
   const estimatedTotal = pendingQuote?.total ?? roughEstimate?.high ?? 0;
   const availabilityReady = Boolean(date && availabilityDate === format(date, "yyyy-MM-dd"));
-  const availableSlots = useMemo(() => (date && availabilityReady ? getAvailableSlots(date, takenSlots) : []), [date, takenSlots, availabilityReady]);
+  const availableSlots = useMemo(() => (date && availabilityReady ? (inlineQuote?availableAtlantaSlots(format(date,"yyyy-MM-dd"),takenSlots,jobMinutes):getAvailableSlots(date,takenSlots)) : []), [date, takenSlots, availabilityReady,inlineQuote,jobMinutes]);
   const earliestAvailable = availableSlots[0] ?? "";
   const suggestedSlots = slotConflict ? availableSlots.slice(0, 3) : [];
   const reviewItems = useMemo(() => buildReviewItems(pendingQuote, entryMode, quickDetails), [entryMode, pendingQuote, quickDetails]);
@@ -229,6 +236,31 @@ function BookingFlow({inlineQuote,onInlineBack}: {inlineQuote?: PendingQuote;onI
     }
   }
 
+  function selectInlineDate(value:string) {
+    earliestSearch.current?.abort(); earliestSearch.current=null;
+    setIsSearching(false);setSelectedByEarliest(false);setShowInlineTimes(true);setInlineEarliestMessage("");setTime("");setHeldSlot("");setAvailabilityDate("");setAvailabilityError("");setSlotConflict("");
+    if(!value){setDate(undefined);return;}
+    if(!isValidDateKey(value)||value<atlantaDateKey()) {setDate(undefined);setInlineEarliestMessage("Please choose today or a future date.");return;}
+    setDate(new Date(value+"T12:00:00"));
+  }
+  async function findInlineEarliest() {
+    earliestSearch.current?.abort();
+    const controller=new AbortController(); earliestSearch.current=controller;
+    setIsSearching(true);setSelectedByEarliest(false);setInlineEarliestMessage("");setTime("");setHeldSlot("");setAvailabilityDate("");setAvailabilityError("");setSlotConflict("");setDate(undefined);
+    try {
+      const next=await fetchVerifiedEarliestSlot(controller.signal,fetch,8000,jobMinutes);
+      if(controller.signal.aborted||earliestSearch.current!==controller)return;
+      setDate(new Date(next.date+"T12:00:00"));setTakenSlots(next.blocked);setAvailabilityDate(next.date);setTime(next.time);setHeldSlot(next.time);setSelectedByEarliest(true);setShowInlineTimes(false);
+      // The normal availability effect checks this selected date again. If the slot
+      // was taken while loading, its selection is cleared and no submit is possible.
+    } catch(error) {
+      if(controller.signal.aborted||earliestSearch.current!==controller)return;
+      setInlineEarliestMessage(error instanceof Error&&error.message==="NO_OPEN_SLOTS"?"No openings found in the next 14 days. Pick a later date or contact us.":error instanceof Error&&error.message==="SLOT_CHANGED"?"That opening changed. Try earliest availability again or pick another date.":"We couldn't verify an opening. Try again or contact us.");
+      setDate(undefined);
+    } finally {
+      if(earliestSearch.current===controller){earliestSearch.current=null;setIsSearching(false);}
+    }
+  }
   function continueFromDetails() {
     const nextErrors = validateDetails(details);
     setErrors(nextErrors);
@@ -379,14 +411,27 @@ function BookingFlow({inlineQuote,onInlineBack}: {inlineQuote?: PendingQuote;onI
       <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Request your appointment</h2><Button type="button" variant="ghost" size="sm" disabled={isSubmitting} onClick={onInlineBack}>Edit estimate</Button></div>
       <div className="rounded-xl bg-slate-50 p-3"><p className="font-semibold">Current estimate: ${estimatedTotal.toFixed(2)}</p><p className="text-xs text-slate-600">{pendingQuote?.summary}</p></div>
       <fieldset disabled={isSubmitting} className="space-y-3">
-        <div className="grid grid-cols-2 gap-2"><label className="text-sm font-medium">Requested date<Input type="date" min={format(new Date(),"yyyy-MM-dd")} value={date?format(date,"yyyy-MM-dd"):""} required onChange={e=>setDate(e.target.value?new Date(e.target.value+"T12:00:00"):undefined)}/></label><label className="text-sm font-medium">Requested time<select aria-label="Requested time" className="mt-1 h-10 w-full rounded-md border bg-white px-2 text-sm" value={time} required disabled={!availabilityReady} onChange={e=>setTime(e.target.value)}><option value="">{date&&!availabilityReady?"Checking…":"Choose time"}</option>{availableSlots.map(slot=><option key={slot}>{slot}</option>)}</select></label></div>
-        {availabilityError?<p role="alert" className="text-xs text-red-700">{availabilityError} <button type="button" className="underline" onClick={()=>setAvailabilityAttempt(x=>x+1)}>Retry</button></p>:null}
-        {slotConflict||sameDayMessage?<p role="status" className="text-xs text-amber-900">{slotConflict||sameDayMessage}</p>:null}
+        <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50 p-3">
+          <Button type="button" className="w-full min-h-12 whitespace-normal" disabled={isSearching} onClick={()=>void findInlineEarliest()}>{isSearching?<Loader2 aria-hidden="true" className="h-4 w-4 animate-spin"/>:<CalendarDays aria-hidden="true" className="h-4 w-4"/>}{isSearching?"Checking earliest availability…":"Find earliest availability"}</Button>
+          {selectedByEarliest&&date&&availabilityReady&&availableSlots.includes(time)?<p role="status" className="text-sm font-bold text-blue-900">Earliest available: {format(date,"EEEE, MMM d")} at {time} ET. Your request still needs confirmation.</p>:null}
+          {selectedByEarliest&&date&&availabilityReady&&!availableSlots.includes(time)?<p role="alert" className="text-xs text-amber-900">That opening changed. Choose another time or try earliest availability again.</p>:null}
+          {inlineEarliestMessage?<p role="alert" className="text-xs text-slate-700">{inlineEarliestMessage} <a href="tel:4047024748" className="font-bold underline">Call</a> or <a href="sms:4047024748" className="font-bold underline">text us</a>.</p>:null}
+        </div>
+        <div className="min-w-0 space-y-2">
+          <label htmlFor="inline-request-date" className="block text-sm font-semibold">Or choose a date</label>
+          <Input id="inline-request-date" type="date" min={atlantaDateKey()} value={date?format(date,"yyyy-MM-dd"):""} required disabled={isSearching} onChange={e=>selectInlineDate(e.target.value)} className="box-border block h-12 w-full min-w-0 max-w-full appearance-none px-3 text-base"/>
+          {date&&!startsForDate(format(date,"yyyy-MM-dd")).length?<p role="status" className="text-sm text-amber-900">We're closed on this date. Try earliest availability or another day.</p>:date&&!availabilityReady&&!availabilityError?<p role="status" className="text-xs text-slate-600">Checking available times…</p>:null}
+          {date&&availabilityReady&&startsForDate(format(date,"yyyy-MM-dd")).length>0&&!availableSlots.length?<p role="status" className="text-sm text-amber-900">No times fit this installation on this date. Try another date or earliest availability.</p>:null}
+          {date&&availabilityReady&&availableSlots.length>0?<div aria-label="Available appointment times" className="space-y-1"><div className="flex items-center justify-between"><p className="text-sm font-semibold">Available times (Eastern)</p>{!showInlineTimes?<Button type="button" variant="outline" size="sm" onClick={()=>setShowInlineTimes(true)}>Choose another time</Button>:null}</div>{(showInlineTimes||!time)?<div className="grid grid-cols-2 gap-2">{availableSlots.map(slot=><Button key={slot} type="button" variant={time===slot?"default":"outline"} aria-pressed={time===slot} className="h-12 min-w-0" disabled={isSearching} onClick={()=>{setTime(slot);setHeldSlot(slot);setSelectedByEarliest(false);setShowInlineTimes(false);setSlotConflict("");}}>{time===slot?<Check aria-hidden="true" className="h-4 w-4"/>:null}{slot}</Button>)}</div>:null}</div>:null}
+          {time&&availabilityReady&&availableSlots.includes(time)?<p role="status" className="text-sm font-semibold text-blue-800">Requested: {date?format(date,"MMM d"):""} at {time} ET</p>:null}
+        </div>
+        {availabilityError?<p role="alert" className="text-xs text-red-700">{availabilityError} <button type="button" className="underline" onClick={()=>{setAvailabilityDate("");setAvailabilityAttempt(x=>x+1);}}>Retry</button></p>:null}
+        {slotConflict?<p role="status" className="text-xs text-amber-900">{slotConflict}</p>:null}
         <div className="grid grid-cols-2 gap-2">{([['firstName','First name','text','given-name'],['lastName','Last name','text','family-name'],['phone','Phone','tel','tel'],['email','Email','email','email'],['streetAddress','Street address','text','street-address'],['city','City','text','address-level2']] as const).map(([key,label,type,autocomplete])=><label key={key} className={`text-sm font-medium ${key==='streetAddress'?'col-span-2':''}`}>{label}<Input id={`booking-${key}`} type={type} autoComplete={autocomplete} value={details[key]} onChange={e=>setDetails(d=>({...d,[key]:e.target.value}))} required aria-invalid={Boolean(errors[key])}/>{errors[key]?<span className="text-xs text-red-700">{errors[key]}</span>:null}</label>)}<label className="text-sm font-medium">State<select className="h-10 w-full rounded-md border bg-white px-2" value={details.state} onChange={e=>setDetails(d=>({...d,state:e.target.value}))}><option value="GA">GA</option><option value="SC">SC</option></select></label><p className="self-end text-xs text-slate-600">ZIP: {details.zipCode} · edit estimate to change</p></div>
         <label className="block text-sm font-medium">Notes (optional)<Input value={details.notes} onChange={e=>setDetails(d=>({...d,notes:e.target.value}))} placeholder="Parking or access instructions"/></label>
         <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={details.transactionalSmsOptIn} onChange={e=>setDetails(d=>({...d,transactionalSmsOptIn:e.target.checked}))}/> Text me appointment confirmations and reminders (optional). Message/data rates may apply. Reply STOP to opt out.</label>
       </fieldset>
-      <p className="text-xs text-slate-600">We will confirm your request, price and time before work. No payment today.</p><Button type="submit" className="w-full" disabled={isSubmitting||!availabilityReady||!time}>{isSubmitting?"Submitting…":"Send appointment request"}</Button>
+      <p className="text-xs text-slate-600">We will confirm your request, price and time before work. No payment today.</p><Button type="submit" className="w-full" disabled={isSubmitting||isSearching||!availabilityReady||!time||!availableSlots.includes(time)}>{isSubmitting?"Submitting…":"Send appointment request"}</Button>
     </form>}
   </section>;
   const stepFlow: Array<{ id: BookingStep; label: string }> = [

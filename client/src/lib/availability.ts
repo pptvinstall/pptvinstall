@@ -1,4 +1,5 @@
-import { isValidDateKey } from "@shared/atlantaTime";
+import { addDateKeyDays, atlantaDateKey, atlantaSlotInstant, isValidDateKey } from "@shared/atlantaTime";
+import { startsForDate, startFits } from "@shared/schedule";
 
 // A failed availability request must never become an empty list of taken slots.
 function createTimedSignal(signal: AbortSignal | undefined, timeoutMs: number) {
@@ -67,4 +68,29 @@ export async function fetchNextAvailableSlot(
   } finally {
     timed.cleanup();
   }
+}
+
+/** Server-authoritative candidate plus a fresh blocked-slot check, using the same Atlanta rules. */
+export async function fetchVerifiedEarliestSlot(
+  signal: AbortSignal | undefined,
+  request: typeof fetch = fetch,
+  timeoutMs = 8_000,
+  minutes = 120,
+  now: () => Date = () => new Date(),
+): Promise<{ date: string; time: string; blocked: string[] }> {
+  const candidate = await fetchNextAvailableSlot(signal, request, timeoutMs, minutes);
+  signal?.throwIfAborted();
+  // The next-slot endpoint only searches the next 14 business calendar days.
+  const today = atlantaDateKey(now());
+  if (candidate.date < today || candidate.date > addDateKeyDays(today, 14)) throw new Error("EARLIEST_AVAILABILITY_FAILED");
+  const blocked = await fetchTakenSlots(candidate.date, signal, request, timeoutMs, minutes);
+  signal?.throwIfAborted();
+  if (!availableAtlantaSlots(candidate.date, blocked, minutes, now()).includes(candidate.time)) throw new Error("SLOT_CHANGED");
+  return { ...candidate, blocked };
+}
+
+/** Use the business timezone, not the customer's phone timezone. */
+export function availableAtlantaSlots(date: string, blocked: string[], minutes: number, now = new Date()): string[] {
+  if (!isValidDateKey(date) || date < atlantaDateKey(now)) return [];
+  return startsForDate(date).filter(slot => !blocked.includes(slot) && startFits(slot, minutes, []) && (date !== atlantaDateKey(now) || atlantaSlotInstant(date,slot).getTime() >= now.getTime()+2*60*60*1000));
 }
