@@ -6,10 +6,14 @@ import { Textarea } from "@/components/ui/textarea";
 import PhotoPicker from "./PhotoPicker";
 import { JOB_PHOTO_OPTIONS, attachQuotePhoto, quotePhotoAttachments } from "@shared/quote-photos";
 import { validPhotoReviewRequest } from "@shared/photo-review-request";
+import { emptyEstimateTv, emailEstimateSchema, MAX_ESTIMATE_TVS, type EstimateTv } from "@shared/pricing/photoEstimate";
 
 export default function PhotoFirstQuote() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [wantsEmail, setWantsEmail] = useState(false);
+  const [tvs, setTvs] = useState<EstimateTv[]>([emptyEstimateTv()]);
   const [zip, setZip] = useState("");
   const [description, setDescription] = useState("");
   const [photos, setPhotos] = useState<Record<string, string>>({});
@@ -20,7 +24,12 @@ export default function PhotoFirstQuote() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status !== "idle") return;
-    const payload = { requestKind: "photo_review", name: name.trim(), phone: phone.trim(), zipCode: zip, quoteSummary: description.trim(), photos: quotePhotoAttachments(photos, []) };
+    const emailEstimate = wantsEmail ? { email: email.trim(), consent: true, tvs } : undefined;
+    if (emailEstimate && !emailEstimateSchema.safeParse(emailEstimate).success) {
+      setMessage("Please provide your own valid email address and select the TV details.");
+      return;
+    }
+    const payload = { requestKind: "photo_review", name: name.trim(), phone: phone.trim(), zipCode: zip, quoteSummary: description.trim(), photos: quotePhotoAttachments(photos, []), ...(emailEstimate ? { emailEstimate } : {}) };
     if (!validPhotoReviewRequest(payload)) {
       setMessage("Please add a name, valid phone number, ZIP, a short description and at least one photo.");
       return;
@@ -32,7 +41,8 @@ export default function PhotoFirstQuote() {
       if (!response.ok) throw new Error("Request not verified");
       const result = await response.json();
       if (result.success !== true) throw new Error("Request not verified");
-      setMessage(result.photosFailed ? "We got your request, but a photo could not be opened. Please text that photo to 404-702-4748." : "We got your photos! We'll text you to confirm the details and price. Nothing is booked yet.");
+      const emailStatus = result.customerEstimate === "sent" ? " We sent your preliminary itemized estimate to the email you entered." : wantsEmail ? " Estimate email delivery was not verified. Please call or text us if it does not arrive." : "";
+      setMessage((result.photosFailed ? "We got your request, but a photo could not be opened. Please text that photo to 404-702-4748." : "We got your photos! We will confirm the details and price. Nothing is booked yet.") + emailStatus);
       setPhotos({});
       setStatus("sent");
     } catch {
@@ -43,7 +53,7 @@ export default function PhotoFirstQuote() {
 
   return <details className="mx-5 mt-5 rounded-2xl border border-blue-200 bg-blue-50 p-4 md:mx-8">
     <summary className="cursor-pointer text-sm font-bold text-blue-900"><Camera className="mr-2 inline h-5 w-5" />Send photos for a custom quote instead</summary>
-    <p className="mt-2 text-sm text-slate-700">Show us the setup and tell us what you need. We'll review it and contact you with a price. You can still use the detailed quote builder below.</p>
+    <p className="mt-2 text-sm text-slate-700">Show us the setup and tell us what you need. Choose an emailed preliminary estimate if you know the basics. We review the photos before confirming the final price.</p>
     {status === "sent" ? <p role="status" className="mt-4 rounded-xl bg-white p-4 text-sm font-semibold text-green-900">{message}</p> : <form onSubmit={submit} className="mt-4 space-y-3">
       <fieldset disabled={status === "sending"} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -52,6 +62,31 @@ export default function PhotoFirstQuote() {
         </div>
         <label className="block text-sm font-medium">Installation ZIP code<Input autoComplete="postal-code" inputMode="numeric" required maxLength={5} value={zip} onChange={event => setZip(event.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
         <label className="block text-sm font-medium">What do you need installed?<Textarea required maxLength={1500} placeholder="Example: 65-inch TV above the fireplace, hide the wires." value={description} onChange={event => setDescription(event.target.value)} /></label>
+        <label className="flex items-start gap-2 rounded-xl bg-white p-3 text-sm font-medium">
+          <input type="checkbox" className="mt-1" checked={wantsEmail} onChange={event => setWantsEmail(event.target.checked)} />
+          Email a preliminary itemized estimate to my own email address. I consent to this one requested email.
+        </label>
+        {wantsEmail ? <div className="space-y-3 rounded-xl border border-blue-200 bg-white p-3">
+          <label className="block text-sm font-medium">Your email<Input type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} /></label>
+          <p className="text-sm text-slate-600">Add each TV. Select “Not sure” for unknown facts. We won't price unknown work as definite.</p>
+          {tvs.map((tv, i) => <fieldset key={i} className="space-y-2 rounded-lg border border-slate-200 p-3">
+            <legend className="px-1 font-semibold">TV {i+1}</legend>
+            {([
+              ["size", "TV size", [["unknown","Not sure"],["32-55","32–55 inches"],["56-85","56–85 inches"],["86-90","86–90 inches"],["91-98","91–98 inches"],["99+","99 inches or larger"]]],
+              ["location", "Mounting location", [["unknown","Not sure"],["standard","Standard wall"],["fireplace","Above fireplace"]]],
+              ["wall", "Wall material", [["unknown","Not sure"],["drywall","Drywall"],["brick","Brick or stone"],["highrise","Steel studs / high-rise"]]],
+              ["mount", "Mount", [["unknown","Not sure"],["customer","I have a compatible mount"],["fixed","Need a fixed mount"],["tilting","Need a tilting mount"],["fullMotion","Need a full-motion mount"]]],
+              ["wires", "Wire concealment", [["unknown","Not sure"],["visible","No wire hiding"],["outlet-near","New outlet; existing outlet within 1–2 feet"],["outlet-far","New outlet; existing outlet farther away"],["outlet-unknown","New outlet; distance not sure"],["cover","Wall cord cover"]]],
+              ["removal", "Remove an old TV?", [["unknown","Not sure"],["yes","Yes"],["no","No"]]],
+            ] as const).map(([key, label, options]) => <label key={key} className="block text-sm font-medium">{label}
+              <select className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={tv[key]} onChange={event => setTvs(current => current.map((row, j) => j === i ? { ...row, [key]: event.target.value } : row))}>
+                {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+              </select>
+            </label>)}
+            {tvs.length > 1 ? <Button type="button" variant="outline" onClick={() => setTvs(current => current.filter((_, j) => j !== i))}>Remove TV {i+1}</Button> : null}
+          </fieldset>)}
+          {tvs.length < MAX_ESTIMATE_TVS ? <Button type="button" variant="outline" onClick={() => setTvs(current => [...current, emptyEstimateTv()])}>Add another TV</Button> : null}
+        </div> : null}
         <p className="text-xs text-slate-600">Add at least one photo. Avoid including people or private paperwork. {count} of 3 added.</p>
         {JOB_PHOTO_OPTIONS.map(({ key, label }) => <PhotoPicker key={key} id={`photo-first-${key}`} label={label} photo={photos[key]} onChange={photo => setPhotos(current => attachQuotePhoto(current, key, photo))} />)}
       </fieldset>
