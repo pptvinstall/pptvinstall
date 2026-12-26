@@ -5,14 +5,15 @@ type PaymentMethod = {
   instructions: string;
   recipientPhone?: string;
   recipientName?: string;
+  coordinationPhone?: string;
   profileUrl?: string;
   profileHandle?: string;
   qrImagePath?: string;
 };
 
 // Keep payment instructions independent of checkout, invoices and client UI.
-// The owner supplied receiving details. Zelle business-account eligibility is unresolved.
-// Do not display a Zelle recipient number until eligible business use is confirmed.
+// Owner supplied receiving details and reported bank approval. Zelle business use remains conditional.
+// QR is the original receiving code supplied by the owner, not a fabricated transfer link.
 export const paymentGuide: { beforePayment: string; afterPayment: string; methods: PaymentMethod[] } = {
   beforePayment: "Confirm the exact amount on your invoice and the recipient with your technician before sending money. Do not pay unsolicited fees or send to a different recipient.",
   afterPayment: "Ask your technician to confirm your payment and provide a receipt. This page does not collect money or confirm payment.",
@@ -20,8 +21,11 @@ export const paymentGuide: { beforePayment: string; afterPayment: string; method
     {
       id: "zelle",
       name: "Zelle",
-      status: "ask-technician",
-      instructions: "Ask your technician whether Zelle is available through an account that supports business payments. Confirm the recipient before sending.",
+      status: "confirm-first",
+      instructions: "Confirm with your technician and use Zelle only if your bank account supports business payments. Scan in your banking app and verify the recipient and exact amount before sending.",
+      recipientName: "Justin Woodard",
+      recipientPhone: "404-702-4748",
+      qrImagePath: "/images/zelle-pptvinstall-owner-qr-v1.png",
     },
     {
       id: "cash",
@@ -43,7 +47,8 @@ export const paymentGuide: { beforePayment: string; afterPayment: string; method
       id: "applePay",
       name: "Apple Pay / card",
       status: "ask-technician",
-      instructions: "Ask your technician whether a secure, supported invoice checkout link is available for your job.",
+      instructions: "Call or text your technician at this number to request a supported Apple Pay or card invoice checkout link. The number is for coordination, not an Apple Pay link. Personal Apple Cash accounts are not for commercial payments.",
+      coordinationPhone: "404-702-4748",
     },
   ],
 };

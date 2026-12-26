@@ -68,8 +68,8 @@ checkout or payment confirmation. It does not initiate a transfer, collect
 customer payment data, or write to Job OS. The owner supplied the Venmo profile;
 ask the customer to verify the recipient and exact
 invoice amount with their technician, and use purchase / goods and services
-options where applicable. Zelle is pending business-account eligibility, so no
-lookup number is shown until that has been confirmed. Apple Pay / card is available only through a supported invoice checkout
+options where applicable. The owner supplied the Zelle receiving QR and confirmed his bank had approved use; published consumer terms do not establish business eligibility. Customers should confirm with the technician and only use Zelle if their bank account supports business payments. The displayed QR is the owner-provided original, independently decoded to the approved recipient.
+Apple Pay / card is available only through a supported invoice checkout; the business phone is only for coordination
 confirmed by the technician; do not substitute a personal Apple Cash transfer.
 A technician confirms settlement and issues the receipt. Cash remains in-person.
 
