@@ -4,11 +4,21 @@ import { Input } from "@/components/ui/input";
 import { emptyEstimateTv, type EstimateTv } from "@shared/pricing/photoEstimate";
 import { guidedQuestions, type GuidedQuoteInput, type buildGuidedEstimate } from "@shared/pricing/guidedQuote";
 
+import { visualOptionDetails } from "./visualOptionDetails";
 import { visualNextAction, visualNextChoice } from "@shared/pricing/visualSetup";
 type Result = ReturnType<typeof buildGuidedEstimate>;
 type Props = { active:boolean; onPhotos:(input:GuidedQuoteInput,description?:string)=>void; onBookingReview:(input:GuidedQuoteInput)=>void|Promise<void>; onBack:()=>void; onDirty:()=>void };
 const money=(n:number)=>"$"+n.toFixed(2);
 
+function OptionImage({name}:{name:string}) {
+  return <img src={"/images/visual-builder/"+name+".webp"} alt="" width={420} height={420} loading="lazy" decoding="async" className="aspect-square w-full rounded-lg object-contain bg-slate-100"/>;
+}
+function VisualOptionCard({label,description,image,selected,onSelect,wide=false}:{label:string;description?:string;image?:string;selected:boolean;onSelect:()=>void;wide?:boolean}) {
+  return <button type="button" onClick={onSelect} aria-pressed={selected} className={`min-h-11 gap-2 rounded-xl border p-2 text-left text-sm font-semibold focus-visible:ring-2 focus-visible:ring-blue-500 ${wide?(image?"col-span-2 grid grid-cols-2 items-center sm:col-span-3":"col-span-2 flex flex-col sm:col-span-3"):"flex flex-col"} ${selected?"border-blue-600 bg-blue-50 ring-1 ring-blue-600":"border-slate-300 bg-white hover:border-blue-500"}`}>
+    {image?<OptionImage name={image}/>:null}
+    <span><span className="block leading-snug text-slate-900">{label}</span>{description?<span className="mt-1 block text-xs font-normal leading-snug text-slate-600">{description}</span>:null}</span>
+  </button>
+}
 function Room({tv,added,soundbar}:{tv:EstimateTv;added:boolean;soundbar:boolean}) {
   const wide=tv.size==="32-55"?142:tv.size==="56-85"?190:210;
   const x=180-wide/2;
@@ -73,10 +83,29 @@ export default function VisualInstallBuilder({active,onPhotos,onBookingReview,on
     <p className="text-xs text-slate-500">Concept only, not to scale. Mounts and hidden outlets appear in separate insets. A technician confirms placement and compatibility.</p>
     {!added?<Button className="w-full" type="button" onClick={()=>setAdded(true)}>+ Add TV</Button>:<>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Your choices">
-        {guidedQuestions.map((q,i)=><button key={q.key} type="button" onClick={()=>setCursor(i)} aria-current={cursor===i?"step":undefined} className={`rounded-lg border p-2 text-left text-sm font-medium ${cursor===i?"border-blue-600 bg-blue-50":"border-slate-200"}`}><span className="block text-xs uppercase text-slate-500">{["Size","Placement","Wall","Mount","Wires","Old TV"][i]}</span>{answered.includes(i)?q.options.find(([v])=>v===tv[q.key])?.[1]:"Choose"}</button>)}
+        {guidedQuestions.map((q,i)=><button key={q.key} type="button" onClick={()=>setCursor(i)} aria-current={cursor===i?"step":undefined} className={`rounded-lg border p-2 text-left text-sm font-medium ${cursor===i?"border-blue-600 bg-blue-50":"border-slate-200"}`}><span className="block text-xs uppercase text-slate-500">{["Size","Placement","Wall","Mount","Wires","Old TV"][i]}</span>{answered.includes(i)?(visualOptionDetails[q.key]?.[tv[q.key]]?.label??q.options.find(([v])=>v===tv[q.key])?.[1]):"Choose"}</button>)}
       </div>
-      {question?<fieldset className="space-y-2"><legend className="font-bold text-slate-900">{question.question}</legend><div className="grid gap-2 sm:grid-cols-2">{question.options.map(([v,label])=><button key={v} type="button" onClick={()=>answer(cursor,v)} aria-pressed={answered.includes(cursor)&&tv[question.key]===v} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-sm font-semibold hover:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500">{label}</button>)}</div></fieldset>:<p className="text-sm font-semibold text-green-800">Your main setup is selected. You can edit any choice above.</p>}
-      <button type="button" aria-pressed={soundbar} onClick={()=>{onDirty();setSoundbar(s=>!s);}} className="w-full rounded-xl border border-slate-300 p-3 text-left text-sm font-semibold">{soundbar?"Remove soundbar request":"+ Add soundbar request"}<span className="block text-xs font-normal text-slate-500">Technician review; not included in the estimate below.</span></button>
+      {question?<fieldset className="space-y-2"><legend className="font-bold text-slate-900">{question.question}</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {question.options.filter(([v])=>question.key!=="wires"||(!v.startsWith("outlet")&&v!=="unknown")).map(([v,label])=>{
+            const detail=visualOptionDetails[question.key]?.[v];
+            return <VisualOptionCard key={v} label={detail?.label??label} description={detail?.description} image={detail?.image} wide={Boolean(visualOptionDetails[question.key]&&(!detail?.image||v==="fullMotion"))} selected={answered.includes(cursor)&&tv[question.key]===v} onSelect={()=>answer(cursor,v)}/>;
+          })}
+          {question.key==="wires"?<div className="col-span-2 space-y-2 rounded-xl border border-slate-300 bg-white p-2 sm:col-span-3">
+            <div className="grid grid-cols-2 items-center gap-3">
+              <OptionImage name="hidden-outlet"/>
+              <div><p className="font-bold text-slate-900">Outlet behind TV</p><p className="text-xs text-slate-600">Cleanest option when feasible. Choose distance from existing outlet.</p></div>
+            </div>
+            {question.options.filter(([v])=>v.startsWith("outlet")).map(([v,label])=><button key={v} type="button" onClick={()=>answer(cursor,v)} aria-pressed={answered.includes(cursor)&&tv.wires===v} className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-left text-sm font-semibold aria-pressed:border-blue-600 aria-pressed:bg-blue-50">{label}</button>)}
+          </div>:null}
+          {question.key==="wires"?<VisualOptionCard label="Not sure" wide description="We can check this with you." selected={answered.includes(cursor)&&tv.wires==="unknown"} onSelect={()=>answer(cursor,"unknown")}/>:null}
+        </div>
+        {visualOptionDetails[question.key]?<p className="text-xs text-slate-500">Illustrative examples, not exact products or your actual wall.</p>:null}
+      </fieldset>:<p className="text-sm font-semibold text-green-800">Your main setup is selected. You can edit any choice above.</p>}
+      <button type="button" aria-pressed={soundbar} onClick={()=>{onDirty();setSoundbar(s=>!s);}} className="grid w-full grid-cols-2 items-center gap-3 rounded-xl border border-slate-300 p-2 text-left text-sm font-semibold aria-pressed:border-blue-600 aria-pressed:bg-blue-50">
+        <OptionImage name="soundbar"/>
+        <span>{soundbar?"Remove soundbar request":"+ Add soundbar request"}<span className="mt-1 block text-xs font-normal text-slate-500">Technician review; not included in the estimate below.</span></span>
+      </button>
       <label className="block text-sm font-semibold">Installation ZIP to see live pricing<Input value={zip} onChange={e=>{onDirty();setZip(e.target.value.replace(/\D/g,"").slice(0,5));}} autoComplete="postal-code" inputMode="numeric" maxLength={5} placeholder="5-digit ZIP"/></label>
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4" aria-live="polite">
         <h4 className="font-bold"> {complete&&current&&!current.partial&&!soundbar?"Preliminary estimate":"Priced items only"}</h4>
@@ -88,7 +117,7 @@ export default function VisualInstallBuilder({active,onPhotos,onBookingReview,on
           <p className="mt-1 text-xs text-slate-600">Final price and installation conditions need confirmation.</p>
         </>}
       </div>
-      {nextAction?<Button type="button" className="w-full" onClick={()=>nextAction==="booking"?onBookingReview(input):onPhotos(input,soundbar?"Soundbar installation requested; not included in preliminary estimate.":undefined)}>{nextAction==="booking"?"See available appointments":"Send setup and photos for review"}</Button>:null}
+      {nextAction?<Button type="button" className="w-full" onClick={()=>nextAction==="booking"?onBookingReview(input):onPhotos(input,[soundbar?"Soundbar installation requested; not included in preliminary estimate.":"",tv.wires==="cover"?"Customer has their own cord cover; installation requires review.":""].filter(Boolean).join("\n")||undefined)}>{nextAction==="booking"?"See available appointments":"Send setup and photos for review"}</Button>:null}
     </>}
   </section>;
 }

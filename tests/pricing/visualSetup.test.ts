@@ -19,3 +19,11 @@ test("visual setup explicitly captures all choices, edits stay editable; no gues
  assert.equal(state.cursor,6);
  assert.equal(visualNextAction(state.answered,buildGuidedEstimate({tvs:[state.tv],zipCode:"30303"}),false),"review");
 });
+
+test("customer-supplied cord cover is review-only, not a priced supply or automatic booking",()=>{
+ const tv={...emptyEstimateTv(),size:"32-55" as const,location:"standard" as const,wall:"drywall" as const,mount:"customer" as const,wires:"cover" as const,removal:"no" as const};
+ const result=buildGuidedEstimate({tvs:[tv],zipCode:"30303"});
+ assert.equal(result.pricedSubtotal,100);
+ assert.equal(result.canReviewBooking,false);
+ assert.equal(visualNextAction([0,1,2,3,4,5],result,false),"review");
+});
