@@ -54,22 +54,22 @@ export default function PhotoFirstQuote({ guided, originalDescription, opened }:
 
   return <details id="photo-intake" open={Boolean(guided)||opened} className="mx-5 mt-5 rounded-2xl border border-blue-200 bg-blue-50 p-4 md:mx-8">
     <summary className="cursor-pointer text-sm font-bold text-blue-900"><Camera className="mr-2 inline h-5 w-5" />Send photos for a custom quote instead</summary>
-    <p className="mt-2 text-sm text-slate-700">Show us the setup and tell us what you need. Choose an emailed preliminary estimate if you know the basics. We review the photos before confirming the final price.</p>
+    <p className="mt-2 text-sm text-slate-700">{guided?"Add your photos and contact details. We already have your TV setup.":"Show us the setup and tell us what you need. We review photos before confirming the final price."}</p>
     {status === "sent" ? <p role="status" className="mt-4 rounded-xl bg-white p-4 text-sm font-semibold text-green-900">{message}</p> : <form onSubmit={submit} className="mt-4 space-y-3">
       <fieldset disabled={status === "sending"} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium">Your name<Input autoComplete="name" required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
           <label className="text-sm font-medium">Phone number<Input type="tel" autoComplete="tel" required maxLength={30} value={phone} onChange={event => setPhone(event.target.value)} /></label>
         </div>
-        <label className="block text-sm font-medium">Installation ZIP code<Input autoComplete="postal-code" inputMode="numeric" required maxLength={5} value={zip} onChange={event => setZip(event.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
-        <label className="block text-sm font-medium">What do you need installed?<Textarea required maxLength={1500} placeholder="Example: 65-inch TV above the fireplace, hide the wires." value={description} onChange={event => setDescription(event.target.value)} /></label>
+        {guided?<p className="text-xs text-slate-600">Installation ZIP: {zip}</p>:<label className="block text-sm font-medium">Installation ZIP code<Input autoComplete="postal-code" inputMode="numeric" required maxLength={5} value={zip} onChange={event => setZip(event.target.value.replace(/\D/g, "").slice(0, 5))} /></label>}
+        <details open={!guided||undefined}><summary className="text-sm font-semibold cursor-pointer">{guided?"Your installation details · edit only if needed":"What do you need installed?"}</summary><label className="block text-sm font-medium"><Textarea required maxLength={1500} placeholder="Example: 65-inch TV above the fireplace, hide the wires." aria-label="Installation details" value={description} onChange={event => setDescription(event.target.value)} /></label></details>
         <label className="flex items-start gap-2 rounded-xl bg-white p-3 text-sm font-medium">
           <input type="checkbox" className="mt-1" checked={wantsEmail} onChange={event => setWantsEmail(event.target.checked)} />
           Email a preliminary itemized estimate to my own email address. I consent to this one requested email.
         </label>
         {wantsEmail ? <div className="space-y-3 rounded-xl border border-blue-200 bg-white p-3">
           <label className="block text-sm font-medium">Your email<Input type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} /></label>
-          <p className="text-sm text-slate-600">Add each TV. Select “Not sure” for unknown facts. We won't price unknown work as definite.</p>
+          <details open={!guided||undefined}><summary className="cursor-pointer text-sm font-semibold">{guided?"TV details already filled in · edit only if needed":"Add your TV details"}</summary><p className="text-xs text-slate-600">Select Not sure for unknown facts.</p>
           {tvs.map((tv, i) => <fieldset key={i} className="space-y-2 rounded-lg border border-slate-200 p-3">
             <legend className="px-1 font-semibold">TV {i+1}</legend>
             {([
@@ -86,7 +86,7 @@ export default function PhotoFirstQuote({ guided, originalDescription, opened }:
             </label>)}
             {tvs.length > 1 ? <Button type="button" variant="outline" onClick={() => setTvs(current => current.filter((_, j) => j !== i))}>Remove TV {i+1}</Button> : null}
           </fieldset>)}
-          {tvs.length < MAX_ESTIMATE_TVS ? <Button type="button" variant="outline" onClick={() => setTvs(current => [...current, emptyEstimateTv()])}>Add another TV</Button> : null}
+          {tvs.length < MAX_ESTIMATE_TVS ? <Button type="button" variant="outline" onClick={() => setTvs(current => [...current, emptyEstimateTv()])}>Add another TV</Button> : null}</details>
         </div> : null}
         <p className="text-xs text-slate-600">Add at least one photo. Avoid including people or private paperwork. {count} of 3 added.</p>
         {JOB_PHOTO_OPTIONS.map(({ key, label }) => <PhotoPicker key={key} id={`photo-first-${key}`} label={label} photo={photos[key]} onChange={photo => setPhotos(current => attachQuotePhoto(current, key, photo))} />)}

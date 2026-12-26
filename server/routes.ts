@@ -1,3 +1,4 @@
+import { canonicalGuidedBooking } from "./services/guidedBooking";
 import { buildGuidedEstimate, guidedQuoteSchema } from "../shared/pricing/guidedQuote";
 import { assertCustomerSafe } from "../shared/pricing/customerView";
 import { buildPhotoEstimate, emailEstimateSchema } from "../shared/pricing/photoEstimate";
@@ -415,6 +416,17 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
         return res.status(400).json({ message: "The promo code can only be used once. Please build your quote again." });
       }
       const data = insertBookingSchema.parse(req.body);
+      // New guided intake has explicit, independently re-priced structured facts. Keep legacy requests unchanged.
+      if (data.serviceType === "guided_quote") {
+        const config = await jobOsStore.getActiveConfig();
+        if (config?.config.pricingMode === "dynamic") return res.status(422).json({message:"Pricing needs technician review before booking."});
+        let scope:unknown;
+        try {scope=JSON.parse(rawBreakdown as string).guidedScope;} catch {return res.status(400).json({message:"Missing installation scope."});}
+        const canonical=canonicalGuidedBooking(scope,data.zipCode,data.pricingTotal,new Date());
+        if(!canonical)return res.status(400).json({message:"Please review your installation estimate before requesting an appointment."});
+        data.pricingTotal=canonical.total;
+        data.pricingBreakdown=canonical.breakdown;
+      }
       if (!isValidDateKey(data.preferredDate)) {
         return res.status(400).json({ message: "Please select a valid appointment date." });
       }

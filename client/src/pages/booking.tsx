@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useLocation } from "wouter";
 
 import { useToast } from "@/hooks/use-toast";
@@ -36,10 +38,12 @@ const BookingDateTimeStep = lazy(() => import("@/pages/booking/BookingDateTimeSt
 const BookingDetailsStep = lazy(() => import("@/pages/booking/BookingDetailsStep"));
 const BookingReviewStep = lazy(() => import("@/pages/booking/BookingReviewStep"));
 
-export default function Booking() {
+export default function Booking(){return <BookingFlow/>;}
+export function InlineBooking({inlineQuote,onInlineBack}:{inlineQuote:PendingQuote;onInlineBack:()=>void}){return <BookingFlow inlineQuote={inlineQuote} onInlineBack={onInlineBack}/>;}
+function BookingFlow({inlineQuote,onInlineBack}: {inlineQuote?: PendingQuote;onInlineBack?:()=>void} = {}) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [pendingQuote, setPendingQuote] = useState<PendingQuote | null>(null);
+  const [pendingQuote, setPendingQuote] = useState<PendingQuote | null>(inlineQuote??null);
   const [quoteExpanded, setQuoteExpanded] = useState(false);
   const [entryMode, setEntryMode] = useState<EntryMode>(null);
   const [directConfigured, setDirectConfigured] = useState(false);
@@ -57,8 +61,10 @@ export default function Booking() {
   const [sameDayJumpSlot, setSameDayJumpSlot] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [inlineReceipt,setInlineReceipt] = useState<{reference:string;date:string;time:string;verified:boolean;email:boolean}|null>(null);
+  const [inlineUncertain,setInlineUncertain] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({});
-  const [details, setDetails] = useState<Details>(createInitialDetails);
+  const [details, setDetails] = useState<Details>(()=>({...createInitialDetails(),zipCode:inlineQuote?.zipCode??""}));
   const [hasSavedDetails, setHasSavedDetails] = useState(() => Boolean(loadBookingDetails()));
   const [rememberOnDevice, setRememberOnDevice] = useState(false);
 
@@ -90,6 +96,7 @@ export default function Booking() {
     lastScreen.current = screen;
     // The first screen and a saved quote loading in are not steps the customer took.
     if (previous === null || (previous === "entry" && pendingQuote)) return;
+    if(inlineQuote)return;
     if (screen === "entry") window.scrollTo(0, 0);
     else progressRef.current?.scrollIntoView({ block: "start" });
   }, [screen, pendingQuote]);
@@ -106,11 +113,11 @@ export default function Booking() {
   };
 
   useEffect(() => {
-    trackEvent("booking_page_visit", { path: "/booking" });
+    if(!inlineQuote)trackEvent("booking_page_visit", { path: "/booking" });
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || inlineQuote) return;
     try {
       const raw = window.localStorage.getItem(QUOTE_KEY);
       if (!raw) return;
@@ -190,7 +197,7 @@ export default function Booking() {
 
   const pricingBreakdown = useMemo(() => {
     return pendingQuote
-      ? JSON.stringify({ source: "quote_generated", quoteSummary: pendingQuote.summary, quoteGroups: pendingQuote.groups, quoteFlags: pendingQuote.flags ?? [], promoCode: pendingQuote.promoCode, requiresReview: pendingQuote.requiresReview ?? false, reviewReasons: pendingQuote.reviewReasons ?? [], ...(pendingQuote.quoteSnapshot ? { quoteSnapshot: pendingQuote.quoteSnapshot } : {}) })
+      ? JSON.stringify({ source: pendingQuote.guidedScope ? "guided_quote" : "quote_generated", ...(pendingQuote.guidedScope ? {guidedScope:pendingQuote.guidedScope}:{}), quoteSummary: pendingQuote.summary, quoteGroups: pendingQuote.groups, quoteFlags: pendingQuote.flags ?? [], promoCode: pendingQuote.promoCode, requiresReview: pendingQuote.requiresReview ?? false, reviewReasons: pendingQuote.reviewReasons ?? [], ...(pendingQuote.quoteSnapshot ? { quoteSnapshot: pendingQuote.quoteSnapshot } : {}) })
       : JSON.stringify({
           source: "direct_booking",
           entryMode,
@@ -272,7 +279,7 @@ export default function Booking() {
           zipCode: details.zipCode.trim(),
           notes: notesWithExtras(details.notes, extras),
           specialInstructions: notesWithExtras(details.notes, extras),
-          serviceType: pendingQuote ? "quote_generated" : `booking_${entryMode ?? "custom"}`,
+          serviceType: pendingQuote ? (pendingQuote.guidedScope ? "guided_quote" : "quote_generated") : `booking_${entryMode ?? "custom"}`,
           preferredDate: format(date, "yyyy-MM-dd"),
           appointmentTime: time,
           pricingTotal: String(estimatedTotal),
@@ -336,7 +343,7 @@ export default function Booking() {
           }));
         } catch { /* Storage failures must not encourage a duplicate booking. */ }
       }
-      if (typeof window !== "undefined" && pendingQuote && receiptVerified) {
+      if (typeof window !== "undefined" && pendingQuote && receiptVerified && !inlineQuote) {
         try { window.localStorage.removeItem(QUOTE_KEY); } catch { /* best effort */ }
       }
       trackEvent(receiptVerified ? "booking_submitted" : "booking_status_unverified", {
@@ -344,6 +351,7 @@ export default function Booking() {
         // Booking number only (no customer details), so an ad platform counts a booking once.
         ...(receiptVerified ? { reference: String(saved?.id) } : {}),
       });
+      if(inlineQuote){setInlineReceipt({reference:receiptVerified?String(saved?.id):"",date:format(date,"yyyy-MM-dd"),time,verified:receiptVerified,email:receiptVerified&&saved?.confirmationEmailSent===true});return;}
       setLocation("/confirmation");
     } catch (error) {
       console.error(error);
@@ -359,10 +367,28 @@ export default function Booking() {
         ),
         variant: "destructive",
       });
+      if(inlineQuote)setInlineUncertain(true);
       setIsSubmitting(false);
     }
   }
 
+  // Same availability and submission logic as the existing booking page, but only the
+  // missing scheduling/contact fields are asked. Quote is passed in memory, not a stale draft.
+  if(inlineQuote) return <section id="inline-appointment" className="scroll-mt-20 space-y-3 px-4 py-4" aria-label="Appointment request">
+    {inlineReceipt?<div role="status" className="rounded-xl border border-slate-200 p-4"><h2 className="text-lg font-bold">{inlineReceipt.verified?"Appointment request received":"Please verify your request"}</h2><p>{inlineReceipt.verified?"Your request was saved. We'll contact you to confirm the time.":"We couldn't verify whether this request was saved. Call us before trying again."}</p><p className="mt-2 font-semibold">{inlineReceipt.date} at {inlineReceipt.time}</p>{inlineReceipt.reference?<p>Reference #{inlineReceipt.reference}</p>:null}<p className="text-xs">{inlineReceipt.email?"Confirmation email submitted":"Email confirmation not verified"}</p><a className="text-blue-700 underline" href="tel:4047024748">Call 404-702-4748</a></div>:inlineUncertain?<div role="alert" className="rounded-xl bg-amber-50 p-4">We couldn't verify your request. Please <a className="font-bold underline" href="tel:4047024748">call us</a> before trying again.</div>:<form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!isSubmitting)void submitBooking();}}>
+      <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Request your appointment</h2><Button type="button" variant="ghost" size="sm" disabled={isSubmitting} onClick={onInlineBack}>Edit estimate</Button></div>
+      <div className="rounded-xl bg-slate-50 p-3"><p className="font-semibold">Current estimate: ${estimatedTotal.toFixed(2)}</p><p className="text-xs text-slate-600">{pendingQuote?.summary}</p></div>
+      <fieldset disabled={isSubmitting} className="space-y-3">
+        <div className="grid grid-cols-2 gap-2"><label className="text-sm font-medium">Requested date<Input type="date" min={format(new Date(),"yyyy-MM-dd")} value={date?format(date,"yyyy-MM-dd"):""} required onChange={e=>setDate(e.target.value?new Date(e.target.value+"T12:00:00"):undefined)}/></label><label className="text-sm font-medium">Requested time<select aria-label="Requested time" className="mt-1 h-10 w-full rounded-md border bg-white px-2 text-sm" value={time} required disabled={!availabilityReady} onChange={e=>setTime(e.target.value)}><option value="">{date&&!availabilityReady?"Checking…":"Choose time"}</option>{availableSlots.map(slot=><option key={slot}>{slot}</option>)}</select></label></div>
+        {availabilityError?<p role="alert" className="text-xs text-red-700">{availabilityError} <button type="button" className="underline" onClick={()=>setAvailabilityAttempt(x=>x+1)}>Retry</button></p>:null}
+        {slotConflict||sameDayMessage?<p role="status" className="text-xs text-amber-900">{slotConflict||sameDayMessage}</p>:null}
+        <div className="grid grid-cols-2 gap-2">{([['firstName','First name','text','given-name'],['lastName','Last name','text','family-name'],['phone','Phone','tel','tel'],['email','Email','email','email'],['streetAddress','Street address','text','street-address'],['city','City','text','address-level2']] as const).map(([key,label,type,autocomplete])=><label key={key} className={`text-sm font-medium ${key==='streetAddress'?'col-span-2':''}`}>{label}<Input id={`booking-${key}`} type={type} autoComplete={autocomplete} value={details[key]} onChange={e=>setDetails(d=>({...d,[key]:e.target.value}))} required aria-invalid={Boolean(errors[key])}/>{errors[key]?<span className="text-xs text-red-700">{errors[key]}</span>:null}</label>)}<label className="text-sm font-medium">State<select className="h-10 w-full rounded-md border bg-white px-2" value={details.state} onChange={e=>setDetails(d=>({...d,state:e.target.value}))}><option value="GA">GA</option><option value="SC">SC</option></select></label><p className="self-end text-xs text-slate-600">ZIP: {details.zipCode} · edit estimate to change</p></div>
+        <label className="block text-sm font-medium">Notes (optional)<Input value={details.notes} onChange={e=>setDetails(d=>({...d,notes:e.target.value}))} placeholder="Parking or access instructions"/></label>
+        <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={details.transactionalSmsOptIn} onChange={e=>setDetails(d=>({...d,transactionalSmsOptIn:e.target.checked}))}/> Text me appointment confirmations and reminders (optional). Message/data rates may apply. Reply STOP to opt out.</label>
+      </fieldset>
+      <p className="text-xs text-slate-600">We will confirm your request, price and time before work. No payment today.</p><Button type="submit" className="w-full" disabled={isSubmitting||!availabilityReady||!time}>{isSubmitting?"Submitting…":"Send appointment request"}</Button>
+    </form>}
+  </section>;
   const stepFlow: Array<{ id: BookingStep; label: string }> = [
     { id: 1, label: "Date and Time" },
     { id: 2, label: "Your Details" },

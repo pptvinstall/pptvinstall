@@ -149,7 +149,7 @@ function bookingCents(value: DayBooking["pricingTotal"]): number | null {
 }
 function serviceLabel(serviceType?: string | null) {
   const s = String(serviceType ?? "").trim();
-  return !s || s === "quote_generated" || /^booking_[a-z_]+$/.test(s) ? "TV install booked on the website" : s;
+  return !s || s === "quote_generated" || s === "guided_quote" || /^booking_[a-z_]+$/.test(s) ? "TV install booked on the website" : s;
 }
 
 export function buildDayItems(args: { bookings: DayBooking[]; jobs: JobRecord[]; invoices: InvoiceRecord[]; calendar?: CalendarJob[] }): DayItem[] {
