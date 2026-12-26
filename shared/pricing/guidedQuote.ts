@@ -22,7 +22,7 @@ export const guidedQuestions = [
   { key:"location", question:"Where will the TV go?", options:[["standard","Standard wall"],["fireplace","Above a fireplace"],["unknown","Not sure"]] },
   { key:"wall", question:"What is the wall made of?", options:[["drywall","Drywall"],["brick","Brick or stone"],["highrise","Steel studs / high-rise"],["unknown","Not sure"]] },
   { key:"mount", question:"Which mount do you need?", options:[["customer","I have a compatible mount"],["fixed","Fixed / stays flat"],["tilting","Tilt / angle down"],["fullMotion","Full-motion / swivel"],["unknown","Not sure"]] },
-  { key:"wires", question:"Would you like wires hidden?", options:[["visible","No wire hiding"],["outlet-near","New outlet; existing outlet within 1–2 feet"],["outlet-far","New outlet; existing outlet farther away"],["outlet-unknown","New outlet; distance unknown"],["cover","Cord cover on the wall"],["unknown","Not sure"]] },
+  { key:"wires", question:"Would you like wires hidden?", options:[["visible","No wire hiding"],["outlet-near","New outlet; existing outlet within 1–2 feet"],["outlet-far","New outlet; existing outlet farther away"],["outlet-unknown","New outlet; distance unknown"],["cover","I already have a cord cover (review)"],["unknown","Not sure"]] },
   { key:"removal", question:"Should we take an old TV down first?", options:[["yes","Yes"],["no","No"],["unknown","Not sure"]] },
 ] as const;
 

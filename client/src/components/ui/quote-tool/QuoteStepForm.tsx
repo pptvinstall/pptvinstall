@@ -400,7 +400,7 @@ export default function QuoteStepForm() {
                               <div className="grid gap-2 sm:grid-cols-3 md:gap-3">
                                 {[
                                   { key: "basic", label: "Basic cleanup", price: "Included", text: "Cords tied neatly. Still visible.", on: !tv.wireConcealment && !tv.cableCover, next: { wireConcealment: false, cableCover: false, outletDistance: null } },
-                                  { key: "cover", label: "Cable cover", price: "Custom quote", text: "A slim cover on the wall hides the cords.", on: !tv.wireConcealment && tv.cableCover === true, next: { wireConcealment: false, cableCover: true, outletDistance: null } },
+                                  { key: "cover", label: "I already have a cord cover", price: "Installation review", text: "You supply the cover. We do not sell or provide cord covers.", on: !tv.wireConcealment && tv.cableCover === true, next: { wireConcealment: false, cableCover: true, outletDistance: null } },
                                   { key: "outlet", label: "Outlet behind the TV", price: tv.location === "fireplace" ? "Custom quote" : `${tv.wallType === "brick" ? "From " : "+"}${formatPrice(pricingData.wireConcealment.standard.price)}`, text: "Power behind the TV. No cords hanging down.", on: tv.wireConcealment, next: { wireConcealment: true, cableCover: false } },
                                 ].map((option) => (
                                   <SelectorButton key={option.key} selected={option.on} className="text-left" onClick={() => updateTv(tv.id, option.next)}>
