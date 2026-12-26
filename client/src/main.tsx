@@ -33,6 +33,7 @@ const QuotePage = lazy(() => import("@/pages/quote"));
 const DealsPage = lazy(() => import("@/pages/deals"));
 const Confirmation = lazy(() => import("@/pages/Confirmation"));
 const PaymentStatusPage = lazy(() => import("@/pages/PaymentStatus"));
+const PayPage = lazy(() => import("@/pages/pay"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const AdminBookings = lazy(() => import("@/pages/admin-bookings"));
 const JobBuilder = lazy(() => import("@/pages/jobos/JobBuilder"));
@@ -99,6 +100,7 @@ function Router() {
         <Route path="/quote" component={QuotePage} />
         <Route path="/deals" component={DealsPage} />
         <Route path="/confirmation" component={Confirmation} />
+        <Route path="/pay" component={PayPage} />
         <Route path="/payment/success" component={PaymentStatusPage} />
         <Route path="/payment/cancelled" component={PaymentStatusPage} />
 
@@ -143,12 +145,12 @@ function isOwnerToolPath(path: string) {
 
 function Shell() {
   const [location] = useLocation();
-  const owner = isOwnerToolPath(location);
+  const focused = isOwnerToolPath(location) || location === "/pay";
   return (
     <>
       <PageMetadata />
       <a className="skip-link" href="#main-content">Skip to content</a>
-      {owner ? null : (
+      {focused ? null : (
         <>
           <SeasonalBanner />
           <EnvironmentIndicator />
@@ -159,7 +161,7 @@ function Shell() {
       <main id="main-content" tabIndex={-1}>
         <Router />
       </main>
-      {owner ? null : (
+      {focused ? null : (
         <>
           <Footer />
           <MobileFAB />
