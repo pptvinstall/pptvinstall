@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fetchNextAvailableSlot, fetchTakenSlots } from "../../client/src/lib/availability.ts";
+import { fetchNextAvailableSlot, fetchTakenSlots, fetchVerifiedEarliestSlot, availableAtlantaSlots } from "../../client/src/lib/availability.ts";
 
 test("valid availability preserves taken slots and bypasses browser cache", async () => {
   const controller = new AbortController();
@@ -74,3 +74,29 @@ test("earliest-slot lookup bypasses cache and validates the response", async () 
     /EARLIEST_AVAILABILITY_FAILED/,
   );
 });
+
+ test("verified earliest gets duration-aware live candidate and rechecks the exact day", async()=>{
+  const calls:string[]=[];
+  const mock:typeof fetch=async(url,options)=>{calls.push(String(url));assert.equal(options?.cache,"no-store");return String(url).includes("next-slot")?Response.json({date:"2026-12-27",time:"11:00 AM"}):Response.json(["12:00 PM"]);};
+  const result=await fetchVerifiedEarliestSlot(undefined,mock,1000,90,()=>new Date("2026-12-26T03:00:00Z"));
+  assert.deepEqual(result,{date:"2026-12-27",time:"11:00 AM",blocked:["12:00 PM"]});
+  assert.deepEqual(calls,["/api/next-slot?minutes=90","/api/availability?date=2026-12-27&minutes=90"]);
+ });
+ test("earliest fails closed if the returned slot disappears or is a closed day", async()=>{
+  const now=()=>new Date("2026-12-26T03:00:00Z");
+  for(const date of ["2026-12-26","2026-12-27"]){
+    const mock:typeof fetch=async(url)=>String(url).includes("next-slot")?Response.json({date,time:"11:00 AM"}):Response.json(date==="2026-12-27"?["11:00 AM"]:[]);
+    await assert.rejects(()=>fetchVerifiedEarliestSlot(undefined,mock,1000,90,now),/SLOT_CHANGED/);
+  }
+  await assert.rejects(()=>fetchVerifiedEarliestSlot(undefined,async()=>Response.json({}, {status:404}),1000,90,now),/NO_OPEN_SLOTS/);
+  await assert.rejects(()=>fetchVerifiedEarliestSlot(undefined,async(url)=>String(url).includes("next-slot")?Response.json({date:"2026-12-27",time:"11:00 AM"}):Response.json([], {status:500}),1000,90,now));
+ });
+ test("Atlanta-local filtering excludes Dec 26 closure, late overlong slots, elapsed times, and aborted results", async()=>{
+  const now=new Date("2026-12-27T16:30:00Z");
+  assert.deepEqual(availableAtlantaSlots("2026-12-26",[],90,now),[]);
+  assert.ok(!availableAtlantaSlots("2026-12-27",[],90,now).includes("12:00 PM"));
+  assert.ok(availableAtlantaSlots("2026-12-27",[],90,now).includes("1:30 PM"));
+  assert.ok(!availableAtlantaSlots("2026-12-28",[],210,now).includes("7:00 PM"));
+  const controller=new AbortController();
+  await assert.rejects(()=>fetchVerifiedEarliestSlot(controller.signal,async()=>{controller.abort();return Response.json({date:"2026-12-27",time:"1:30 PM"});},1000,90,()=>now),{name:"AbortError"});
+ });
