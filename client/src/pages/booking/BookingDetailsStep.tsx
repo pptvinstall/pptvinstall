@@ -96,15 +96,7 @@ export default function BookingDetailsStep({ details, errors, setDetails, hasSav
             </label>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
-            <label className="flex items-start gap-3 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={details.transactionalSmsOptIn}
-                onChange={(event) => setDetails((current) => ({ ...current, transactionalSmsOptIn: event.target.checked }))}
-                className="mt-1"
-              />
-              <span>Text me appointment confirmations and reminders for this booking. Message/data rates may apply. Reply STOP to opt out.</span>
-            </label>
+            <p className="text-sm text-slate-600">Automated appointment texts are not available yet. You can <a href="sms:4047024748" className="underline">text us directly</a> about your request.</p>
           </div>
           <details className="rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
             <summary className="cursor-pointer text-sm font-semibold text-slate-900">Want deals from us? (optional)</summary>
@@ -118,15 +110,7 @@ export default function BookingDetailsStep({ details, errors, setDetails, hasSav
               />
               <span>Email me helpful reminders, seasonal offers, and Picture Perfect TV Install promotions.</span>
             </label>
-            <label className="flex items-start gap-3 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={details.smsMarketingOptIn}
-                onChange={(event) => setDetails((current) => ({ ...current, smsMarketingOptIn: event.target.checked }))}
-                className="mt-1"
-              />
-              <span>Text me occasional offers from Picture Perfect TV Install. Message/data rates may apply. Reply STOP to opt out.</span>
-            </label>
+            <p className="text-xs text-slate-600">Text-message offers are not available.</p>
             <label className="flex items-start gap-3 text-sm text-slate-700">
               <input
                 type="checkbox"

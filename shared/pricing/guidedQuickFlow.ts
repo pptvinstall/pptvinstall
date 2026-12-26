@@ -3,6 +3,8 @@ import { guidedQuestions } from "./guidedQuote";
 export type GuidedFields = Partial<Pick<EstimateTv,"size"|"location"|"wall"|"mount"|"wires"|"removal">>;
 /** All five facts are explicitly written on the bundle choice. Size remains unanswered. */
 export const standardMountOnly = {location:"standard",wall:"drywall",mount:"customer",wires:"visible",removal:"no"} as const;
+/** Explicit one-TV quick choice provides every factual field; no invented exact size. */
+export function quickStandardTv(size: "32-55" | "56-85"):EstimateTv { return {size,...standardMountOnly}; }
 export function nextGuidedMissing(filled:number[],count:number):number {
   for(let i=0;i<count*guidedQuestions.length;i++)if(!filled.includes(i))return i;
   return -1;
