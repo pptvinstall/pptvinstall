@@ -44,6 +44,9 @@ export default function QuotePage() {
         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600 md:text-lg">
           Build each TV and add only the services that apply. Standard TV mounting starts at $100, and the estimator shows the job as an itemized total.
         </p>
+        <a href="#guided-quote" className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700">
+          <MessageSquare aria-hidden="true" className="h-5 w-5" /> Chat with the installation assistant
+        </a>
 
         <div className="mt-6 flex flex-wrap justify-center gap-3 text-sm font-bold text-slate-700">
           {["Itemized estimate", "Multiple-TV friendly", "Book after you review"].map((item) => (
@@ -69,7 +72,7 @@ export default function QuotePage() {
         </div>
       </header>
 
-      <main className="mx-auto mt-10 max-w-6xl">
+      <main id="guided-quote" className="mx-auto mt-10 max-w-6xl scroll-mt-24">
         {dealHandoff ? (
           <div className="mb-6 flex items-start gap-3 rounded-[28px] border border-blue-200 bg-blue-50 p-5 text-blue-900">
             <Tag className="mt-0.5 h-5 w-5 shrink-0" />

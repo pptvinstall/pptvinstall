@@ -7,15 +7,16 @@ import PhotoPicker from "./PhotoPicker";
 import { JOB_PHOTO_OPTIONS, attachQuotePhoto, quotePhotoAttachments } from "@shared/quote-photos";
 import { validPhotoReviewRequest } from "@shared/photo-review-request";
 import { emptyEstimateTv, emailEstimateSchema, MAX_ESTIMATE_TVS, type EstimateTv } from "@shared/pricing/photoEstimate";
+import { guidedScopeSummary, type GuidedQuoteInput } from "@shared/pricing/guidedQuote";
 
-export default function PhotoFirstQuote() {
+export default function PhotoFirstQuote({ guided, originalDescription, opened }: { guided?: GuidedQuoteInput; originalDescription?: string; opened?: boolean }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [wantsEmail, setWantsEmail] = useState(false);
-  const [tvs, setTvs] = useState<EstimateTv[]>([emptyEstimateTv()]);
-  const [zip, setZip] = useState("");
-  const [description, setDescription] = useState("");
+  const [tvs, setTvs] = useState<EstimateTv[]>(guided?.tvs ?? [emptyEstimateTv()]);
+  const [zip, setZip] = useState(guided?.zipCode ?? "");
+  const [description, setDescription] = useState(guided ? (originalDescription ? originalDescription + "\n\nConfirmed choices:\n" + guidedScopeSummary(guided) : guidedScopeSummary(guided)).slice(0,1500) : "");
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [message, setMessage] = useState("");
@@ -51,7 +52,7 @@ export default function PhotoFirstQuote() {
     }
   }
 
-  return <details className="mx-5 mt-5 rounded-2xl border border-blue-200 bg-blue-50 p-4 md:mx-8">
+  return <details id="photo-intake" open={Boolean(guided)||opened} className="mx-5 mt-5 rounded-2xl border border-blue-200 bg-blue-50 p-4 md:mx-8">
     <summary className="cursor-pointer text-sm font-bold text-blue-900"><Camera className="mr-2 inline h-5 w-5" />Send photos for a custom quote instead</summary>
     <p className="mt-2 text-sm text-slate-700">Show us the setup and tell us what you need. Choose an emailed preliminary estimate if you know the basics. We review the photos before confirming the final price.</p>
     {status === "sent" ? <p role="status" className="mt-4 rounded-xl bg-white p-4 text-sm font-semibold text-green-900">{message}</p> : <form onSubmit={submit} className="mt-4 space-y-3">
@@ -79,7 +80,7 @@ export default function PhotoFirstQuote() {
               ["wires", "Wire concealment", [["unknown","Not sure"],["visible","No wire hiding"],["outlet-near","New outlet; existing outlet within 1–2 feet"],["outlet-far","New outlet; existing outlet farther away"],["outlet-unknown","New outlet; distance not sure"],["cover","Wall cord cover"]]],
               ["removal", "Remove an old TV?", [["unknown","Not sure"],["yes","Yes"],["no","No"]]],
             ] as const).map(([key, label, options]) => <label key={key} className="block text-sm font-medium">{label}
-              <select className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={tv[key]} onChange={event => setTvs(current => current.map((row, j) => j === i ? { ...row, [key]: event.target.value } : row))}>
+              <select className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={tv[key]} onChange={event => setTvs(current => current.map((row, j) => j === i ? { ...row, [key]: event.target.value, ...(key==="size"?{exactInches:undefined}:{}) } : row))}>
                 {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
               </select>
             </label>)}

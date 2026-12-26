@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, Sparkles } from "lucide-react";
 
@@ -9,11 +9,35 @@ import { QuoteToolContext, useQuoteState, telHref, businessPhone } from "@/compo
 import QuoteStepForm from "@/components/ui/quote-tool/QuoteStepForm";
 import QuoteResults from "@/components/ui/quote-tool/QuoteResults";
 import PhotoFirstQuote from "@/components/ui/quote-tool/PhotoFirstQuote";
+import GuidedQuoteChat from "@/components/ui/quote-tool/GuidedQuoteChat";
+import { guidedBookingForm, type GuidedQuoteInput } from "@shared/pricing/guidedQuote";
+import { createDefaultStandaloneServices } from "@/components/ui/quote-tool/shared";
 import QuoteActions from "@/components/ui/quote-tool/QuoteActions";
 
 export default function QuoteTool() {
   const state = useQuoteState();
   const { step, stepFlow, error } = state;
+  const [photoSeed, setPhotoSeed] = useState<{ input: GuidedQuoteInput; originalDescription?: string; version: number }>();
+  const [guidedNotice, setGuidedNotice] = useState("");
+  const [showManual, setShowManual] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("product"));
+  const [showPhoto, setShowPhoto] = useState(false);
+  function showPhotoIntake(input: GuidedQuoteInput, originalDescription?: string) {
+    setPhotoSeed(previous => ({ input, originalDescription, version: (previous?.version ?? 0)+1 }));
+    setShowPhoto(true);
+    requestAnimationFrame(() => document.getElementById("photo-intake")?.scrollIntoView({ block: "start" }));
+  }
+  function showBookingReview(input: GuidedQuoteInput) {
+    const form = guidedBookingForm(input);
+    if (!form) return;
+    state.setMode("form");
+    state.setFormState(form);
+    state.setStandaloneServices(createDefaultStandaloneServices());
+    state.setTvCountLabel(form.tvs.length >= 5 ? "5+" : String(form.tvs.length));
+    state.setActiveTvId(form.tvs[0]?.id ?? "");
+    setShowManual(true);
+    setGuidedNotice("Your guided TV choices are loaded in the detailed quote builder. Review them, then continue to the existing appointment request. No appointment has been booked.");
+    requestAnimationFrame(() => document.getElementById("guided-booking-review")?.scrollIntoView({ block: "start" }));
+  }
 
   // Start each step at the top, so the price is the first thing people see.
   const cardRef = useRef<HTMLDivElement>(null);
@@ -33,10 +57,10 @@ export default function QuoteTool() {
               <Sparkles className="h-6 w-6" />
             </div>
             <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300 md:text-sm">Instant Estimate</p>
-              <h3 className="text-xl font-extrabold leading-tight md:text-3xl">Build your setup, see your price</h3>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300 md:text-sm">Installation Assistant</p>
+              <h3 className="text-xl font-extrabold leading-tight md:text-3xl">Let's get your TV mounted</h3>
               <p className="max-w-2xl text-sm text-slate-300 md:text-base">
-                The total updates as you go. Rather talk? <a href={telHref} className="font-semibold text-white underline-offset-2 hover:underline">Call or text {businessPhone}</a>.
+                Answer a few questions or describe your whole job. Rather talk? <a href={telHref} className="font-semibold text-white underline-offset-2 hover:underline">Call or text {businessPhone}</a>.
               </p>
             </div>
           </div>
@@ -53,7 +77,7 @@ export default function QuoteTool() {
             </div>
           ) : null}
 
-          {step !== "loading" ? (() => {
+          {step !== "loading" && (showManual || step !== "build") ? (() => {
             const currentIndex = stepFlow.findIndex((item) => item.key === step);
             return (
               <div className="border-b border-slate-100 px-5 py-3 md:px-8 md:py-4">
@@ -82,9 +106,19 @@ export default function QuoteTool() {
             );
           })() : null}
 
-          {step === "build" ? <PhotoFirstQuote /> : null}
+          {step === "build" ? <>
+            <GuidedQuoteChat onPhotos={showPhotoIntake} onBookingReview={showBookingReview}/>
+            <div className="mx-5 my-4 flex flex-wrap gap-3 text-xs font-semibold text-slate-700 md:mx-8" aria-label="Alternative quote options">
+              <button type="button" className="underline" aria-expanded={showManual} onClick={()=>setShowManual(current=>!current)}>{showManual?"Hide detailed quote form":"Use detailed quote form instead"}</button>
+              <button type="button" className="underline" aria-expanded={showPhoto} onClick={()=>setShowPhoto(current=>!current)}>{showPhoto?"Hide photo form":"Send photos directly"}</button>
+            </div>
+            <div hidden={!showPhoto}><PhotoFirstQuote key={photoSeed?.version ?? 0} guided={photoSeed?.input} originalDescription={photoSeed?.originalDescription} opened={showPhoto}/></div>
+          </> : null}
           <AnimatePresence mode="wait">
-            {(step === "build" || step === "loading") ? <QuoteStepForm key="form-steps" /> : null}
+            {((step === "build" && showManual) || step === "loading") ? <div key="form-steps" id="guided-booking-review">
+              {guidedNotice ? <p role="status" className="mx-5 mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">{guidedNotice}</p> : null}
+              <QuoteStepForm />
+            </div> : null}
             {step === "review" ? <QuoteResults key="review" /> : null}
             {(step === "contact" || step === "booking") ? <QuoteActions key="action-steps" /> : null}
           </AnimatePresence>

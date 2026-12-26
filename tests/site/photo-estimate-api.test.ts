@@ -68,3 +68,15 @@ test("mock SMTP sends separate owner review and customer itemized email, never t
     assert.match(String(sent[1].html),/Your preliminary estimate/);
   }finally{await new Promise<void>(r=>local.close(()=>r()));}
 });
+
+test("guided quote HTTP endpoint calculates scope only, does not send mail or AI, rejects prices and keeps owner economics private",async()=>{
+  const {clearOutbox,getOutbox}=await import("../../server/outbound");clearOutbox();
+  const body={zipCode:"30301",tvs:[{size:"56-85",location:"standard",wall:"drywall",mount:"customer",wires:"outlet-near",removal:"no"}]};
+  const call=(payload:unknown)=>fetch(base+"/api/quote/preliminary-chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const bad=await call({...body,total:1});assert.equal(bad.status,400);
+  const good=await call(body);assert.equal(good.status,200);assert.equal(good.headers.get("cache-control"),"no-store");
+  const result=await good.json();assert.equal(result.pricedSubtotal,200);
+  assert.equal(result.canReviewBooking,true);
+  const {assertCustomerSafe}=await import("../../shared/pricing/customerView");assert.doesNotThrow(()=>assertCustomerSafe(result));
+  assert.equal(getOutbox().length,0);
+});
