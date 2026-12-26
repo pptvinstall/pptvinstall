@@ -43,3 +43,14 @@ test("owner, customer and missing pages don't repeat the homepage", () => {
     assert.doesNotMatch(html, /private-token/);
   }
 });
+
+test("payment page fallback provides real cash and Venmo instructions without JavaScript", () => {
+  const html = root(applyPageBody(template, "/pay"));
+  assert.match(html, /Pay for your installation/);
+  assert.match(html, /https:\/\/venmo\.com\/u\/PPTVInstall/);
+  assert.match(html, /\/images\/venmo-pptvinstall-qr-v1\.png/);
+  assert.match(html, /supports business payments/);
+  assert.match(html, /Cash/);
+  assert.match(html, /Justin Woodard/);
+  assert.doesNotMatch(html, /Copy Zelle lookup number|Apple Cash/);
+});

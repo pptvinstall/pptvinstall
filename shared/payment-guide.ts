@@ -7,6 +7,7 @@ type PaymentMethod = {
   recipientName?: string;
   profileUrl?: string;
   profileHandle?: string;
+  qrImagePath?: string;
 };
 
 // Keep payment instructions independent of checkout, invoices and client UI.
@@ -32,10 +33,11 @@ export const paymentGuide: { beforePayment: string; afterPayment: string; method
       id: "venmo",
       name: "Venmo",
       status: "confirm-first",
-      instructions: "Confirm Venmo with your technician. Open the owner-supplied profile, check the handle and recipient, and use the purchase or goods and services option where applicable.",
+      instructions: "Confirm Venmo with your technician. Open the profile, check the handle and recipient, and use the purchase or goods and services option where applicable.",
       recipientName: "Justin Woodard",
       profileUrl: "https://venmo.com/u/PPTVInstall",
       profileHandle: "@PPTVInstall",
+      qrImagePath: "/images/venmo-pptvinstall-qr-v1.png",
     },
     {
       id: "applePay",

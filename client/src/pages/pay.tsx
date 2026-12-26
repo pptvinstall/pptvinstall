@@ -20,12 +20,12 @@ const statusLabels = {
 export default function PayPage() {
   const [copyStatus, setCopyStatus] = useState("");
 
-  async function copyNumber(number: string) {
+  async function copyProfile(url: string) {
     try {
-      await navigator.clipboard.writeText(number);
-      setCopyStatus("Number copied.");
+      await navigator.clipboard.writeText(url);
+      setCopyStatus("Venmo profile link copied.");
     } catch {
-      setCopyStatus("Copy unavailable. Select and copy the number above.");
+      setCopyStatus("Copy unavailable. Use the link or select the address below.");
     }
   }
 
@@ -51,7 +51,7 @@ export default function PayPage() {
 
         <h2 className="mt-6 text-xl font-bold text-slate-900">Payment options</h2>
         <div className="mt-3 space-y-3">
-          {paymentGuide.methods.map((method) => {
+          {[...paymentGuide.methods].sort((a, b) => Number(b.id === "venmo") - Number(a.id === "venmo")).map((method) => {
             const Icon = icons[method.id];
             return (
               <article key={method.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -64,16 +64,16 @@ export default function PayPage() {
                 </div>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{method.instructions}</p>
                 {method.recipientName ? <p className="mt-2 text-sm font-semibold text-slate-800">Recipient: {method.recipientName}</p> : null}
-                {method.profileUrl ? (
-                  <Button asChild className="mt-3 w-full"><a href={method.profileUrl} target="_blank" rel="noopener noreferrer">Open Venmo {method.profileHandle}</a></Button>
-                ) : null}
-                {method.recipientPhone ? (
-                  <div className="mt-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <p className="select-all text-lg font-extrabold tracking-wide text-slate-900">{method.recipientPhone}</p>
-                      <Button type="button" variant="outline" onClick={() => copyNumber(method.recipientPhone!)} aria-label="Copy Zelle lookup number"><Copy aria-hidden="true" /> Copy number</Button>
-                    </div>
-                    <p role="status" className="mt-1 text-xs text-slate-700">{copyStatus}</p>
+                {method.profileUrl && method.qrImagePath ? (
+                  <div className="mt-3 space-y-3">
+                    <figure className="rounded-2xl bg-white text-center">
+                      <img src={method.qrImagePath} alt="Scan to open the PPTVInstall Venmo profile" width={240} height={240} className="mx-auto block h-auto w-full max-w-[240px]" />
+                      <figcaption className="text-sm text-slate-700">Scan from another device, or tap below on this phone.</figcaption>
+                    </figure>
+                    <Button asChild className="w-full"><a href={method.profileUrl}>Open Venmo {method.profileHandle}</a></Button>
+                    <Button type="button" variant="outline" className="w-full" onClick={() => copyProfile(method.profileUrl!)}><Copy aria-hidden="true" /> Copy Venmo link</Button>
+                    <p className="break-all select-all text-center text-xs text-slate-700">{method.profileUrl}</p>
+                    <p role="status" className="text-xs text-slate-700">{copyStatus}</p>
                   </div>
                 ) : null}
               </article>
