@@ -44,7 +44,7 @@ test("owner, customer and missing pages don't repeat the homepage", () => {
   }
 });
 
-test("payment page fallback provides real cash and Venmo instructions without JavaScript", () => {
+test("payment page fallback provides real cash, Zelle and Venmo instructions without JavaScript", () => {
   const html = root(applyPageBody(template, "/pay"));
   assert.match(html, /Pay for your installation/);
   assert.match(html, /https:\/\/venmo\.com\/u\/PPTVInstall/);
@@ -52,5 +52,7 @@ test("payment page fallback provides real cash and Venmo instructions without Ja
   assert.match(html, /supports business payments/);
   assert.match(html, /Cash/);
   assert.match(html, /Justin Woodard/);
-  assert.doesNotMatch(html, /Copy Zelle lookup number|Apple Cash/);
+  assert.match(html, /\/images\/zelle-pptvinstall-owner-qr-v1\.png/);
+  assert.match(html, /Zelle lookup: 404-702-4748/);
+  assert.match(html, /Personal Apple Cash accounts are not for commercial payments/);
 });

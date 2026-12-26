@@ -126,7 +126,11 @@ export function applyPageBody(html: string, requestPath: string) {
       '<h1>Pay for your installation</h1>',
       p(paymentGuide.beforePayment),
       venmo?.profileUrl && venmo.qrImagePath ? '<h2>Venmo</h2>' + p(venmo.instructions) + p("Recipient: " + venmo.recipientName) + '<img src="' + esc(venmo.qrImagePath) + '" alt="Scan to open PPTVInstall Venmo" width="240" height="240" style="max-width:100%;height:auto;background:white">' + p("Scan from another device, or use the link on this phone:") + link(venmo.profileUrl, "Open Venmo " + venmo.profileHandle) : "",
-      ...paymentGuide.methods.filter((method) => method.id !== "venmo").map((method) => h2(method.name) + p(method.instructions)),
+      ...paymentGuide.methods.filter((method) => method.id !== "venmo").map((method) => h2(method.name) + p(method.instructions) +
+        (method.recipientName ? p("Recipient: " + method.recipientName) : "") +
+        (method.recipientPhone ? p("Zelle lookup: " + method.recipientPhone) : "") +
+        (method.coordinationPhone ? p("Call or text: " + method.coordinationPhone) : "") +
+        (method.qrImagePath ? '<img src="' + esc(method.qrImagePath) + '" alt="Scan Zelle in your banking app" width="240" height="240" style="max-width:100%;height:auto;background:white">' : "")),
       p(paymentGuide.afterPayment),
       link("tel:4047024748", "Call 404-702-4748"),
     ].join("");

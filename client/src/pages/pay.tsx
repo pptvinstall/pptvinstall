@@ -51,7 +51,7 @@ export default function PayPage() {
 
         <h2 className="mt-6 text-xl font-bold text-slate-900">Payment options</h2>
         <div className="mt-3 space-y-3">
-          {[...paymentGuide.methods].sort((a, b) => Number(b.id === "venmo") - Number(a.id === "venmo")).map((method) => {
+          {[...paymentGuide.methods].sort((a, b) => Number(!!b.qrImagePath) - Number(!!a.qrImagePath)).map((method) => {
             const Icon = icons[method.id];
             return (
               <article key={method.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -64,16 +64,20 @@ export default function PayPage() {
                 </div>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{method.instructions}</p>
                 {method.recipientName ? <p className="mt-2 text-sm font-semibold text-slate-800">Recipient: {method.recipientName}</p> : null}
-                {method.profileUrl && method.qrImagePath ? (
+                {method.recipientPhone ? <p className="mt-1 select-all text-sm font-semibold text-slate-800">Zelle lookup: {method.recipientPhone}</p> : null}
+                {method.coordinationPhone ? <p className="mt-1 text-sm font-semibold text-slate-800">Call or text: <a className="underline" href={BUSINESS_PHONE_TEL}>{method.coordinationPhone}</a></p> : null}
+                {method.qrImagePath ? (
                   <div className="mt-3 space-y-3">
                     <figure className="rounded-2xl bg-white text-center">
-                      <img src={method.qrImagePath} alt="Scan to open the PPTVInstall Venmo profile" width={240} height={240} className="mx-auto block h-auto w-full max-w-[240px]" />
-                      <figcaption className="text-sm text-slate-700">Scan from another device, or tap below on this phone.</figcaption>
+                      <img src={method.qrImagePath} alt={method.id === "zelle" ? "Scan the owner-supplied Zelle QR in your banking app" : "Scan to open the PPTVInstall Venmo profile"} width={240} height={240} className="mx-auto block h-auto w-full max-w-[240px]" />
+                      <figcaption className="text-sm text-slate-700">{method.id === "zelle" ? "Scan in your banking app after confirming eligibility and recipient." : "Scan from another device, or tap below on this phone."}</figcaption>
                     </figure>
+                    {method.profileUrl ? <>
                     <Button asChild className="w-full"><a href={method.profileUrl}>Open Venmo {method.profileHandle}</a></Button>
                     <Button type="button" variant="outline" className="w-full" onClick={() => copyProfile(method.profileUrl!)}><Copy aria-hidden="true" /> Copy Venmo link</Button>
                     <p className="break-all select-all text-center text-xs text-slate-700">{method.profileUrl}</p>
                     <p role="status" className="text-xs text-slate-700">{copyStatus}</p>
+                    </> : null}
                   </div>
                 ) : null}
               </article>
