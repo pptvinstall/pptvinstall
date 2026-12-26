@@ -1,3 +1,5 @@
+import { buildPhotoEstimate, emailEstimateSchema } from "../shared/pricing/photoEstimate";
+import { estimateSubject, renderPhotoEstimate, sendPhotoEstimateOnce } from "./services/photoEstimateMail";
 import { createJobsCalendar } from "./services/jobsCalendar";
 import { validPhotoReviewRequest } from "@shared/photo-review-request";
 import { quotePhotos } from "./services/quotePhotos";
@@ -84,7 +86,7 @@ function requireAdminToken(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function registerRoutes(app: Express, options: { notificationStore?: DbNotificationStore } = {}): Server {
+export function registerRoutes(app: Express, options: { notificationStore?: DbNotificationStore; photoEstimateTransport?: Pick<ReturnType<typeof createGuardedTransport>, "sendMail"> } = {}): Server {
   const notificationStore = options.notificationStore ?? new DbNotificationStore(db);
   const bookingNotifications = new BookingNotifications(notificationStore, async (booking, channel) => {
     const result = await sendBookingEmails(booking, channel);
@@ -576,6 +578,59 @@ export function registerRoutes(app: Express, options: { notificationStore?: DbNo
       return res.status(400).json({ success: false, error: "Add your name, phone, ZIP, installation details and at least one photo." });
     }
 
+    // Explicitly opted-in photo intake only. Structured facts and catalog
+    // pricing are revalidated and recomputed on the server, not taken from
+    // the browser. Photos go only to the existing owner review inbox.
+    if (photoFirst && req.body.emailEstimate !== undefined) {
+      const input = emailEstimateSchema.safeParse(req.body.emailEstimate);
+      if (!input.success) return res.status(400).json({ success: false, error: "Enter your own email, consent to an estimate, and select TV details." });
+      const estimate = buildPhotoEstimate(input.data.tvs, zipCode!);
+      const content = renderPhotoEstimate(estimate);
+      const delivery = await sendPhotoEstimateOnce({
+        email: input.data.email.toLowerCase(),
+        phone: phone!.replace(/\D/g, ""),
+        zipCode,
+        tvs: input.data.tvs,
+        quoteSummary,
+        photos,
+      }, input.data.email, async () => {
+        const { attachments, failed: photosFailed } = await quotePhotos(photos);
+        const transporter = options.photoEstimateTransport ?? createGuardedTransport({
+          service: "gmail",
+          auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+          connectionTimeout: 7000, greetingTimeout: 7000, socketTimeout: 10000,
+        });
+        const from = process.env.EMAIL_FROM || "Picture Perfect TV Install <pptvinstall@gmail.com>";
+        const ownerResult = await transporter.sendMail({
+          from, to: process.env.ADMIN_EMAIL || "pptvinstall@gmail.com",
+          subject: "[PHOTO REVIEW] New preliminary estimate request",
+          text: [
+            "Customer: " + name, "Phone: " + phone, "Email: " + input.data.email, "ZIP: " + zipCode,
+            "Description (not auto-priced): " + quoteSummary, "Photos attached: " + attachments.length + "; failed: " + photosFailed,
+            "OWNER REVIEW IS REQUIRED. No appointment, final price or charge has been confirmed.",
+            content.text,
+          ].join("\n"),
+          attachments,
+        });
+        if (ownerResult?.messageId === "suppressed") return { success: true, method: "email", photosFailed, customerEstimate: "suppressed" as const };
+        if (!ownerResult || ownerResult.accepted.length === 0 || ownerResult.rejected.length > 0) return { success: false, error: "Could not send notification" };
+        try {
+          // Never echo the uploaded photos, phone, free-text description,
+          // name or address into the customer email sent to an unverified inbox.
+          const customerResult = await transporter.sendMail({
+            from, to: input.data.email, subject: estimateSubject,
+            text: content.text, html: content.html,
+          });
+          const customerEstimate = customerResult?.messageId === "suppressed" ? "suppressed" : customerResult && customerResult.accepted.length > 0 && customerResult.rejected.length === 0 ? "sent" : "failed";
+          return { success: true, method: "email", photosFailed, customerEstimate };
+        } catch {
+          // Owner received the request; do not encourage a duplicate submission.
+          console.warn("[photo-estimate] Customer mail delivery not verified");
+          return { success: true, method: "email", photosFailed, customerEstimate: "failed" as const };
+        }
+      });
+      return res.status(delivery.success ? 200 : delivery.error?.startsWith("Too many") ? 429 : 500).json(delivery);
+    }
     const items = photoFirst ? [] : quoteItems ?? [];
     const itemsList = quoteRequestItemsText(items);
     const unpriced = quoteRequestNeedsPrice(items);
