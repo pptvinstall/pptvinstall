@@ -29,7 +29,7 @@ export default function QuoteTool() {
     setShowPhoto(true);
     requestAnimationFrame(() => document.getElementById("photo-intake")?.scrollIntoView({ block: "start" }));
   }
-  async function showBookingReview(input: GuidedQuoteInput) {
+  async function showBookingReview(input: GuidedQuoteInput, originalDescription?:string) {
     if (bookingBusy) return;
     const form = guidedBookingForm(input);
     if (!form) return;
@@ -41,7 +41,7 @@ export default function QuoteTool() {
         requestAnimationFrame(() => document.getElementById("inline-appointment")?.scrollIntoView({block:"start"}));
       } else {
         setGuidedNotice("This installation needs a quick review before we can offer a time. Send your photos and we will confirm the price.");
-        showPhotoIntake(input);
+        showPhotoIntake(input,originalDescription);
       }
     } catch {setGuidedNotice("Could not prepare the appointment. Please try again or call us.");}
     finally{setBookingBusy(false);}
