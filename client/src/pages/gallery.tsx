@@ -7,6 +7,7 @@ import { Instagram, Video, ExternalLink, Star } from "lucide-react";
 // REAL INSTALLATION VIDEOS — sourced from client/public/images/my-work/
 // NOTE: These files are used ONLY here in gallery.tsx (duplicate prevention)
 const myWorkVideos = [
+  { src: "/images/my-work/inspector-65-inch-mount.mp4", title: "Inspector Approved: 65-Inch Mount" },
   { src: "/images/my-work/01084837c9fcd4d23fb4f9e637303a59aad5a2dd01.mp4", title: "Fireplace TV Mount" },
   { src: "/images/my-work/015a18e4546bdc693e1f15817180e267379d08eb05.mp4", title: "Wire Concealment" },
   { src: "/images/my-work/0189370cd70614bd15ca787fed8728895cf3c5d8b9.mp4", title: "Full Motion Mount" },
