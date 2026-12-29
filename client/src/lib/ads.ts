@@ -32,8 +32,21 @@ function clean(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-// `?? {}` keeps this file loadable in Node tests, where Vite has not filled in import.meta.env.
-const env: Record<string, unknown> = import.meta.env ?? {};
+// Vite statically replaces only these explicitly public identifiers. Never read the
+// whole env map: doing so can bundle unrelated VITE_* values. In Node tests, Vite
+// has not supplied these properties, so the guarded read safely returns empty IDs.
+function readPublicAdsEnv():Record<string,unknown> {
+  try {
+    return {
+      VITE_GOOGLE_ADS_ID: import.meta.env.VITE_GOOGLE_ADS_ID,
+      VITE_GOOGLE_ADS_BOOKING_LABEL: import.meta.env.VITE_GOOGLE_ADS_BOOKING_LABEL,
+      VITE_GOOGLE_ADS_CALL_LABEL: import.meta.env.VITE_GOOGLE_ADS_CALL_LABEL,
+      VITE_GOOGLE_ADS_LEAD_LABEL: import.meta.env.VITE_GOOGLE_ADS_LEAD_LABEL,
+      VITE_META_PIXEL_ID: import.meta.env.VITE_META_PIXEL_ID,
+    };
+  } catch { return {}; }
+}
+const env=readPublicAdsEnv();
 export const adsConfig = {
   googleAdsId: /^AW-\d+$/.test(clean(env.VITE_GOOGLE_ADS_ID)) ? clean(env.VITE_GOOGLE_ADS_ID) : "",
   bookingLabel: clean(env.VITE_GOOGLE_ADS_BOOKING_LABEL),
