@@ -9,6 +9,7 @@ import { QuoteToolContext, useQuoteState, telHref, businessPhone } from "@/compo
 import QuoteStepForm from "@/components/ui/quote-tool/QuoteStepForm";
 import QuoteResults from "@/components/ui/quote-tool/QuoteResults";
 import PhotoFirstQuote from "@/components/ui/quote-tool/PhotoFirstQuote";
+import VisualInstallBuilder from "@/components/ui/quote-tool/VisualInstallBuilder";
 import GuidedQuoteChat from "@/components/ui/quote-tool/GuidedQuoteChat";
 import { guidedBookingForm, type GuidedQuoteInput } from "@shared/pricing/guidedQuote";
 import QuoteActions from "@/components/ui/quote-tool/QuoteActions";
@@ -24,6 +25,7 @@ export default function QuoteTool() {
   const [bookingBusy, setBookingBusy] = useState(false);
   const [showManual, setShowManual] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("product"));
   const [showPhoto, setShowPhoto] = useState(false);
+  const [showVisual, setShowVisual] = useState(false);
   function showPhotoIntake(input: GuidedQuoteInput, originalDescription?: string) {
     setPhotoSeed(previous => ({ input, originalDescription, version: (previous?.version ?? 0)+1 }));
     setShowPhoto(true);
@@ -114,12 +116,14 @@ export default function QuoteTool() {
           })() : null}
 
           {step === "build" ? <>
-            <div hidden={Boolean(inlineQuote)}><GuidedQuoteChat onPhotos={showPhotoIntake} onBookingReview={showBookingReview}/></div>
+            <div hidden={Boolean(inlineQuote)||showVisual}><GuidedQuoteChat onPhotos={showPhotoIntake} onBookingReview={showBookingReview}/></div>
+            <div hidden={Boolean(inlineQuote)||!showVisual}><VisualInstallBuilder active={showVisual&&!inlineQuote} onPhotos={showPhotoIntake} onBookingReview={showBookingReview} onBack={()=>{setShowVisual(false);setShowPhoto(false);}} onDirty={()=>setShowPhoto(false)}/></div>
             {bookingBusy?<p role="status" className="px-4 py-2 text-sm">Preparing your appointment…</p>:null}
             {guidedNotice?<p role="status" className="mx-3 rounded-lg bg-amber-50 p-3 text-sm">{guidedNotice}</p>:null}
             {inlineQuote?<Suspense fallback={<p className="p-4">Loading available appointments…</p>}><InlineBooking inlineQuote={inlineQuote} onInlineBack={()=>setInlineQuote(null)}/></Suspense>:null}
             <div hidden={Boolean(inlineQuote)}>
             <div className="mx-5 my-4 flex flex-wrap gap-3 text-xs font-semibold text-slate-700 md:mx-8" aria-label="Alternative quote options">
+              <button type="button" className="underline" aria-expanded={showVisual} onClick={()=>{setShowVisual(current=>!current);setShowManual(false);setShowPhoto(false);}}>{showVisual?"Use quick chat instead":"Try visual setup builder"}</button>
               <button type="button" className="underline" aria-expanded={showManual} onClick={()=>setShowManual(current=>!current)}>{showManual?"Hide detailed quote form":"Use detailed quote form instead"}</button>
               <button type="button" className="underline" aria-expanded={showPhoto} onClick={()=>setShowPhoto(current=>!current)}>{showPhoto?"Hide photo form":"Send photos directly"}</button>
             </div>
