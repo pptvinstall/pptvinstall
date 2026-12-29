@@ -9,7 +9,7 @@ import { ATTACHMENTS, DISPOSALS, HELPER_MODES, HARDWARE_COMPLEXITY, INSTRUCTIONS
 const slug = z.string().regex(/^[a-z0-9_]{1,40}$/);
 const cents = z.number().int().min(0).max(10_000_000);
 const minutes = z.number().min(0).max(1_000);
-const actionMinutes = z.record(z.enum(WORK_ACTIONS), minutes);
+const actionMinutes = z.partialRecord(z.enum(WORK_ACTIONS), minutes);
 
 /** Object with every key required (z.record over an enum yields optional keys in Zod 3). */
 function full<K extends string, V extends z.ZodTypeAny>(keys: readonly K[], value: V) {
@@ -38,6 +38,20 @@ export const prerequisiteSchema = z
   })
   .strict();
 export type Prerequisite = z.infer<typeof prerequisiteSchema>;
+
+// A template lists only the assembly details it wants to set. In Zod 4, .partial() keeps
+// each field's default and would fill in the rest, so the defaults are removed first.
+const assemblyFields = workAssemblySchema.shape;
+const templateAssemblySchema = z.object({
+  ...assemblyFields,
+  hardwareComplexity: assemblyFields.hardwareComplexity.removeDefault(),
+  instructions: assemblyFields.instructions.removeDefault(),
+  powerTools: assemblyFields.powerTools.removeDefault(),
+  twoPerson: assemblyFields.twoPerson.removeDefault(),
+  leveling: assemblyFields.leveling.removeDefault(),
+  wallAnchoring: assemblyFields.wallAnchoring.removeDefault(),
+  packagingCleanup: assemblyFields.packagingCleanup.removeDefault(),
+}).partial();
 
 export const categorySchema = z.object({
   label: z.string().min(1).max(60),
@@ -72,7 +86,7 @@ export const templateDefaultsSchema = z
     hardwareSuppliedBy: z.enum(["customer", "pptv", "included", "unknown"]).optional(),
     dimensions: z.object({ widthIn: z.number().optional(), heightIn: z.number().optional(), depthIn: z.number().optional() }).optional(),
     weightLb: z.number().min(0.01).max(5_000).optional(),
-    assembly: workAssemblySchema.partial().optional(),
+    assembly: templateAssemblySchema.optional(),
     restoration: z.enum(RESTORATIONS).optional(),
     disposal: z.array(z.enum(DISPOSALS)).max(4).optional(),
     riskFlags: z.array(z.enum(RISK_FLAGS)).max(RISK_FLAGS.length).optional(),
@@ -181,9 +195,9 @@ export const workConfigSchema = z
       notSupported: z.array(z.enum(RISK_FLAGS)),
       manualReview: z.array(z.enum(RISK_FLAGS)),
     }),
-    surfaceRecipes: z.record(z.enum(SURFACES), slug).default({}),
+    surfaceRecipes: z.partialRecord(z.enum(SURFACES), slug).default({}),
     /** Prerequisites that apply to any item placed on a given surface (e.g. ceiling structure). */
-    surfacePrerequisites: z.record(z.enum(SURFACES), z.array(prerequisiteSchema).max(6)).default(() => DEFAULT_SURFACE_PREREQUISITES),
+    surfacePrerequisites: z.partialRecord(z.enum(SURFACES), z.array(prerequisiteSchema).max(6)).default(() => DEFAULT_SURFACE_PREREQUISITES),
     recipes: z.record(slug, z.object({ label: z.string().min(1).max(80), lines: z.array(recipeLineSchema).max(30) })),
     categories: z.record(slug, categorySchema),
     templates: z.record(slug, workTemplateSchema),

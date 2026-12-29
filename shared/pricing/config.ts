@@ -128,16 +128,16 @@ export const economicsConfigSchema = z
         helperCompensation: helperCompensationSchema.default(LEGACY_HELPER_COMPENSATION),
         /** Minutes charged once per visit regardless of TV count (load in, walk-through, sign-off). */
         setupMinutes: minutes,
-        perTvBaseMinutes: z.record(z.enum(SIZE_BANDS), minutes),
+        perTvBaseMinutes: z.partialRecord(z.enum(SIZE_BANDS), minutes),
         wallMinutes: z.object({ drywall: minutes, brick: minutes, stone: minutes, steel: minutes, unknown: minutes }),
         locationMinutes: z.object({ standard: minutes, fireplace: minutes, high_wall: minutes }),
         mountSuppliedMinutes: minutes,
-        mountTypeMinutes: z.record(z.enum(MOUNT_TYPES), minutes),
+        mountTypeMinutes: z.partialRecord(z.enum(MOUNT_TYPES), minutes),
         wireMinutes: z.object({ visible: minutes, raceway: minutes, in_wall: minutes }),
         outletInstallMinutes: minutes,
         powerUnknownMinutes: minutes,
         removalMinutes: z.object({ tvRemoval: minutes, mountRemoval: minutes, remount: minutes }),
-        extraMinutes: z.record(z.enum(EXTRA_KINDS), minutes),
+        extraMinutes: z.partialRecord(z.enum(EXTRA_KINDS), minutes),
         cleanupMinutes: z.object({ standard: minutes, patching: minutes, haul_away: minutes }),
         access: z.object({
           difficultMultiplier: z.number().min(1).max(3),
@@ -199,7 +199,7 @@ export const economicsConfigSchema = z
     /** Customer document settings. Older stored configs get the defaults. */
     documents: documentSettingsSchema.default(DEFAULT_DOCUMENT_SETTINGS),
 
-    scheduleModifiers: z.record(
+    scheduleModifiers: z.partialRecord(
       z.enum(SCHEDULE_MODIFIERS),
       z.object({
         enabled: z.boolean(),
@@ -216,7 +216,7 @@ export const economicsConfigSchema = z
     /** Material recipes keyed by recipe id. Selection rules live in code; quantities and costs live here. */
     recipes: z.record(z.string().min(1).max(40), recipeSchema),
     /** Cost (not sell price) of PPTV-supplied mounts, keyed "type:band". */
-    mountCostsCents: z.record(mountCostKey, cents),
+    mountCostsCents: z.partialRecord(mountCostKey, cents),
     /** Universal work model: taxonomy, templates, bands, recipes, limits. Optional in stored configs (defaults fill in). */
     work: workConfigSchema.default(DEFAULT_WORK_CONFIG),
     /** Fixed catalog sell prices for PPTV mounts are NOT here; they stay in the legacy catalog. */
