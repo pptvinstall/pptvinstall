@@ -77,7 +77,7 @@ export default function PhotoFirstQuote({ guided, originalDescription, opened }:
               ["location", "Mounting location", [["unknown","Not sure"],["standard","Standard wall"],["fireplace","Above fireplace"]]],
               ["wall", "Wall material", [["unknown","Not sure"],["drywall","Drywall"],["brick","Brick or stone"],["highrise","Steel studs / high-rise"]]],
               ["mount", "Mount", [["unknown","Not sure"],["customer","I have a compatible mount"],["fixed","Need a fixed mount"],["tilting","Need a tilting mount"],["fullMotion","Need a full-motion mount"]]],
-              ["wires", "Wire concealment", [["unknown","Not sure"],["visible","No wire hiding"],["outlet-near","New outlet; existing outlet within 1–2 feet"],["outlet-far","New outlet; existing outlet farther away"],["outlet-unknown","New outlet; distance not sure"],["cover","Wall cord cover"]]],
+              ["wires", "Wire concealment", [["unknown","Not sure"],["visible","No wire hiding"],["outlet-near","New outlet; existing outlet within 1–2 feet"],["outlet-far","New outlet; existing outlet farther away"],["outlet-unknown","New outlet; distance not sure"],["cover","I already have a cord cover (review)"]]],
               ["removal", "Remove an old TV?", [["unknown","Not sure"],["yes","Yes"],["no","No"]]],
             ] as const).map(([key, label, options]) => <label key={key} className="block text-sm font-medium">{label}
               <select className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={tv[key]} onChange={event => setTvs(current => current.map((row, j) => j === i ? { ...row, [key]: event.target.value, ...(key==="size"?{exactInches:undefined}:{}) } : row))}>

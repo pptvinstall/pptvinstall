@@ -39,3 +39,15 @@ test("server exact size and tier must agree, and raw description is disallowed i
  assert.equal(guidedQuoteSchema.safeParse({...base,tvs:[{...base.tvs[0],exactInches:90}]}).success,false);
  assert.equal(guidedQuoteSchema.safeParse({...base,description:"local-only private text"}).success,false);
 });
+test("cord cover requests never imply PPTV supply; existing customer cover stays review-only",()=>{
+ const requested=extractGuidedDescription("My 55-inch TV, I need a cord cover");
+ assert.equal(requested.tvs[0]?.wires,undefined);
+ assert.equal(requested.extraReview,true);
+ assert.ok(requested.warnings.some(w=>w.includes("does not provide")));
+ const supplied=extractGuidedDescription("My 55-inch TV, I already have a cord cover");
+ assert.equal(supplied.tvs[0]?.wires,"cover");
+ assert.equal(supplied.extraReview,true);
+ const denied=extractGuidedDescription("My 55-inch TV, I don't have a cord cover");
+ assert.equal(denied.tvs[0]?.wires,undefined);
+ assert.equal(denied.extraReview,true);
+});

@@ -160,7 +160,7 @@ export const servicePages: ServicePageData[] = [
       },
       {
         question: "Can you hide wires without an outlet?",
-        answer: "Yes. Basic cleanup ties the cords neatly and comes with every mount, but you can still see them. A cable cover is a slim strip on the wall that hides the cords, and it's a custom quote. An outlet behind the TV is the cleanest look, with no cords hanging down.",
+        answer: "Yes. Basic cleanup ties the cords neatly and comes with every mount, but you can still see them. We do not supply cord covers. If you already have one, we can review installation and provide a custom quote. An outlet behind the TV is the cleanest look, with no cords hanging down.",
       },
       {
         question: "Do you run new circuits?",

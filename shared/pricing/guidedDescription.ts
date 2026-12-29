@@ -37,7 +37,7 @@ function extractTvFacts(part: string): TvFacts {
   if(one(mountFacts))facts.mount=one(mountFacts);
   const wires: EstimateTv["wires"][]=[];
   if(/\b(?:no wire hiding|no concealment|no hidden wires|leave (?:the )?(?:wires|cords) visible)\b/.test(part))wires.push("visible");
-  if(/\b(?:cord|cable)\s+cover\b/.test(part))wires.push("cover");
+  if(/\b(?:i|we)\s+(?:already\s+)?(?:have|own)\s+(?:(?:a|the|my|our|our own)\s+)?(?:cord|cable)\s+cover\b|\b(?:my|our|customer[- ]supplied|customer[- ]provided)\s+(?:own\s+)?(?:cord|cable)\s+cover\b/.test(part)&&!/\b(?:do not|don.t|no)\s+have\b/.test(part))wires.push("cover");
   if(/\b(?:new|add|install)\s+(?:an?\s+)?(?:electrical\s+)?outlet\b/.test(part)) {
     const near=/\b(?:within|about|around)\s+(?:1\s*(?:-|to|–)\s*2|one\s*(?:to|-|–)\s*two|2|two)\s*(?:feet|foot|ft)\b/.test(part);
     const far=/\b(?:more than|over|farther than)\s+(?:2|two)\s*(?:feet|foot|ft)\b/.test(part);
@@ -83,7 +83,8 @@ export function extractGuidedDescription(raw: string): DescriptionExtraction {
     tvs=Array.from({length:count},()=>inches!==undefined&&sizeBand(inches)?{size:sizeBand(inches),exactInches:inches}:{});
     warnings.push("Please confirm the details for each TV; we do not copy shared or ambiguous details automatically.");
   }
-  const extraReview=countNeedsReview||/\b(?:soundbar|shelves|shelf|camera|thermostat|doorbell|projector|ceiling|outdoor|concrete|mantle|mantel|recessed|remount|hdmi|network|electrical panel|new circuit|furniture|repair|patch)\b/.test(text);
+  const coverRequested=/\b(?:cord|cable)\s+cover\b|\braceway\b/.test(text); if(coverRequested)warnings.push("PPTV does not provide cord covers. If you already have one, tell us; installation needs review.");
+  const extraReview=countNeedsReview||coverRequested||/\b(?:soundbar|shelves|shelf|camera|thermostat|doorbell|projector|ceiling|outdoor|concrete|mantle|mantel|recessed|remount|hdmi|network|electrical panel|new circuit|furniture|repair|patch)\b/.test(text);
   if(extraReview)warnings.push("Some extra work needs technician review and is not priced by this guided estimate.");
   return {count,tvs,zipCode,warnings,extraReview};
 }
